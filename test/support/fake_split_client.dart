@@ -6,58 +6,76 @@ final class FakeSplitClient implements SplitClient {
   final List<GetTreatmentWithConfigCall> calls = [];
 
   EvaluationResult Function(String flag, Map<String, Object?>? attrs)
-      treatmentBuilder = (_, __) => const EvaluationResult(treatment: 'control');
+  treatmentBuilder = (_, _) => const EvaluationResult(treatment: 'control');
 
   void setTreatment(EvaluationResult next) {
-    treatmentBuilder = (_, __) => next;
+    treatmentBuilder = (_, _) => next;
   }
 
   @override
-  EvaluationResult getTreatmentWithConfig(String flag,
-      {Map<String, Object?>? attributes, EvaluationOptions? opts}) {
-    calls.add(GetTreatmentWithConfigCall(
-      flag: flag,
-      attributes: attributes,
-      opts: opts,
-    ));
+  EvaluationResult getTreatmentWithConfig(
+    String flag, {
+    Map<String, Object?>? attributes,
+    EvaluationOptions? opts,
+  }) {
+    calls.add(
+      GetTreatmentWithConfigCall(
+        flag: flag,
+        attributes: attributes,
+        opts: opts,
+      ),
+    );
     return treatmentBuilder(flag, attributes);
   }
 
   @override
-  String getTreatment(String flag,
-          {Map<String, Object?>? attributes, EvaluationOptions? opts}) =>
-      throw UnimplementedError('FakeSplitClient.getTreatment not stubbed');
+  String getTreatment(
+    String flag, {
+    Map<String, Object?>? attributes,
+    EvaluationOptions? opts,
+  }) => throw UnimplementedError('FakeSplitClient.getTreatment not stubbed');
 
   @override
-  List<String> getTreatments(List<String> flags,
-          {Map<String, Object?>? attributes, EvaluationOptions? opts}) =>
-      throw UnimplementedError('FakeSplitClient.getTreatments not stubbed');
+  List<String> getTreatments(
+    List<String> flags, {
+    Map<String, Object?>? attributes,
+    EvaluationOptions? opts,
+  }) => throw UnimplementedError('FakeSplitClient.getTreatments not stubbed');
 
   @override
-  List<String> getTreatmentsByFlagSets(List<String> flagSets,
-          {Map<String, Object?>? attributes, EvaluationOptions? opts}) =>
-      throw UnimplementedError(
-          'FakeSplitClient.getTreatmentsByFlagSets not stubbed');
+  List<String> getTreatmentsByFlagSets(
+    List<String> flagSets, {
+    Map<String, Object?>? attributes,
+    EvaluationOptions? opts,
+  }) => throw UnimplementedError(
+    'FakeSplitClient.getTreatmentsByFlagSets not stubbed',
+  );
 
   @override
-  List<EvaluationResult> getTreatmentsWithConfig(List<String> flags,
-          {Map<String, Object?>? attributes, EvaluationOptions? opts}) =>
-      throw UnimplementedError(
-          'FakeSplitClient.getTreatmentsWithConfig not stubbed');
+  List<EvaluationResult> getTreatmentsWithConfig(
+    List<String> flags, {
+    Map<String, Object?>? attributes,
+    EvaluationOptions? opts,
+  }) => throw UnimplementedError(
+    'FakeSplitClient.getTreatmentsWithConfig not stubbed',
+  );
 
   @override
   List<EvaluationResult> getTreatmentsWithConfigByFlagSets(
     List<String> flagSets, {
     Map<String, Object?>? attributes,
     EvaluationOptions? opts,
-  }) =>
-      throw UnimplementedError(
-          'FakeSplitClient.getTreatmentsWithConfigByFlagSets not stubbed');
+  }) => throw UnimplementedError(
+    'FakeSplitClient.getTreatmentsWithConfigByFlagSets not stubbed',
+  );
 
   @override
-  bool track(String eventType, String trafficType,
-          {double? value, Map<String, Object?>? properties}) =>
-      throw UnimplementedError('FakeSplitClient.track not stubbed');
+  bool track(
+    String eventType,
+    String trafficType, {
+    double? value,
+    Map<String, Object?>? properties,
+  }) => throw UnimplementedError('FakeSplitClient.track not stubbed');
 
   @override
   Future<void> whenReady() =>

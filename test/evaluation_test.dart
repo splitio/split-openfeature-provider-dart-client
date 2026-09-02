@@ -28,7 +28,8 @@ void main() {
 
     test('config passthrough (raw string, not parsed)', () {
       fake.setTreatment(
-          const EvaluationResult(treatment: 'v_a', config: '{"foo":1}'));
+        const EvaluationResult(treatment: 'v_a', config: '{"foo":1}'),
+      );
 
       final result = evaluateTreatment(fake, 'feature_a', _consumer());
 
@@ -48,7 +49,8 @@ void main() {
 
     test('control with config still throws', () {
       fake.setTreatment(
-          const EvaluationResult(treatment: 'control', config: '{"foo":1}'));
+        const EvaluationResult(treatment: 'control', config: '{"foo":1}'),
+      );
 
       expect(
         () => evaluateTreatment(fake, 'feature_a', _consumer()),
@@ -70,7 +72,10 @@ void main() {
       fake.setTreatment(const EvaluationResult(treatment: 'on'));
 
       evaluateTreatment(
-          fake, 'feature_a', _consumer(attributes: {'plan': 'pro', 'age': 30}));
+        fake,
+        'feature_a',
+        _consumer(attributes: {'plan': 'pro', 'age': 30}),
+      );
 
       expect(fake.calls.length, equals(1));
       expect(fake.calls.single.flag, equals('feature_a'));
@@ -89,18 +94,17 @@ void main() {
 }
 
 Matcher _isFlagNotFound(String expectedMessage) => throwsA(
-      isA<OpenFeatureException>()
-          .having((e) => e.errorCode, 'errorCode', ErrorCode.flagNotFound)
-          .having((e) => e.message, 'message', expectedMessage),
-    );
+  isA<OpenFeatureException>()
+      .having((e) => e.errorCode, 'errorCode', ErrorCode.flagNotFound)
+      .having((e) => e.message, 'message', expectedMessage),
+);
 
 Consumer _consumer({
   String? targetingKey,
   String trafficType = 'user',
   Map<String, Object?> attributes = const {},
-}) =>
-    Consumer(
-      targetingKey: targetingKey,
-      trafficType: trafficType,
-      attributes: attributes,
-    );
+}) => Consumer(
+  targetingKey: targetingKey,
+  trafficType: trafficType,
+  attributes: attributes,
+);
