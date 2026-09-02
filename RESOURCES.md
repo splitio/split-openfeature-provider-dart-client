@@ -85,7 +85,13 @@ supports it.
    `jsonDecode` with a type-check. Failures throw `ParseError`.
 5. **Attributes.** Everything on the evaluation context that isn't
    `targetingKey` or `trafficType` becomes Split "attributes".
-6. **Traffic type.** Defaults to `'user'` unless overridden per-context.
+6. **Traffic type.** REQUIRED. The Dart provider does NOT default the
+   traffic type; missing, null, non-String, empty, or whitespace-only
+   `trafficType` values cause `transformContext` to throw
+   `OpenFeatureException(invalidTrafficTypeMessage, errorCode: ErrorCode.invalidContext)`.
+   This is an intentional divergence from the JS provider (which defaults
+   to `'user'`); silently defaulting can mask misconfigured contexts and
+   produce wrong evaluations against Split's traffic-type-scoped rollouts.
 7. **Config metadata.** The Split `config` field is exposed under
    `flagMetadata['config']` as a raw JSON string.
 8. **Events.** `SDK_READY` → `ProviderEvents.Ready`; `SDK_UPDATE` →

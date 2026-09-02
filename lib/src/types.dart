@@ -11,6 +11,11 @@ const controlTreatment = 'control';
 /// Exposed as a constant so tests and callers can assert on it exactly.
 const controlValueErrorMessage = "Received the 'control' value from Split.";
 
+/// Error message used when the EvaluationContext lacks a valid trafficType.
+/// Exposed as a constant so tests and callers can assert on it exactly.
+const invalidTrafficTypeMessage =
+    "EvaluationContext requires a non-empty String 'trafficType' attribute.";
+
 /// Internal representation of a targeting key, traffic type, and attributes
 /// extracted from an OpenFeature EvaluationContext.
 ///
