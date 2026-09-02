@@ -17,6 +17,15 @@ void main() {
     });
   });
 
+  group('invalidTrafficTypeMessage constant', () {
+    test('has expected value', () {
+      expect(
+        invalidTrafficTypeMessage,
+        equals("EvaluationContext requires a non-empty String 'trafficType' attribute."),
+      );
+    });
+  });
+
   group('Consumer', () {
     test('equality - identical fields', () {
       final consumer1 = Consumer(
