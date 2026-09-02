@@ -21,7 +21,9 @@ void main() {
     test('has expected value', () {
       expect(
         invalidTrafficTypeMessage,
-        equals("EvaluationContext requires a non-empty String 'trafficType' attribute."),
+        equals(
+          "EvaluationContext requires a non-empty String 'trafficType' attribute.",
+        ),
       );
     });
   });

@@ -71,10 +71,7 @@ void main() {
     });
 
     test("empty string throws with message 'Invalid numeric value '", () {
-      _expectParseError(
-        () => parseValidInt(''),
-        'Invalid numeric value ',
-      );
+      _expectParseError(() => parseValidInt(''), 'Invalid numeric value ');
     });
 
     test("null throws with message \"Invalid 'undefined' value.\"", () {
@@ -121,10 +118,7 @@ void main() {
     });
 
     test("empty string throws with message 'Invalid numeric value '", () {
-      _expectParseError(
-        () => parseValidDouble(''),
-        'Invalid numeric value ',
-      );
+      _expectParseError(() => parseValidDouble(''), 'Invalid numeric value ');
     });
 
     test("null throws with message \"Invalid 'undefined' value.\"", () {
@@ -136,11 +130,11 @@ void main() {
   });
 
   group('parseValidJsonObject', () {
-    test('"{\"a\":1}" returns {\"a\": 1}', () {
+    test(r'"{\"a\":1}" returns {\"a\": 1}', () {
       expect(parseValidJsonObject('{"a":1}'), equals({'a': 1}));
     });
 
-    test('"{\"nested\":{\"x\":true}}" preserves deep JSON', () {
+    test(r'"{\"nested\":{\"x\":true}}" preserves deep JSON', () {
       expect(
         parseValidJsonObject('{"nested":{"x":true}}'),
         equals({
@@ -200,13 +194,15 @@ void main() {
       );
     });
 
-    test("null throws with exact message \"Invalid 'undefined' JSON value.\"",
-        () {
-      _expectParseError(
-        () => parseValidJsonObject(null),
-        "Invalid 'undefined' JSON value.",
-      );
-    });
+    test(
+      "null throws with exact message \"Invalid 'undefined' JSON value.\"",
+      () {
+        _expectParseError(
+          () => parseValidJsonObject(null),
+          "Invalid 'undefined' JSON value.",
+        );
+      },
+    );
   });
 }
 

@@ -8,10 +8,7 @@ void main() {
     test('happy path - trafficType present', () {
       final context = EvaluationContext(
         targetingKey: 'u1',
-        attributes: {
-          'trafficType': 'account',
-          'plan': 'pro',
-        },
+        attributes: {'trafficType': 'account', 'plan': 'pro'},
       );
 
       final consumer = transformContext(context);
@@ -23,10 +20,7 @@ void main() {
 
     test('targetingKey is null', () {
       final context = EvaluationContext(
-        attributes: {
-          'trafficType': 'user',
-          'age': 30,
-        },
+        attributes: {'trafficType': 'user', 'age': 30},
       );
 
       final consumer = transformContext(context);
@@ -39,12 +33,7 @@ void main() {
     test('attributes preserved except trafficType', () {
       final context = EvaluationContext(
         targetingKey: 'u1',
-        attributes: {
-          'trafficType': 'account',
-          'a': 1,
-          'b': 'x',
-          'c': true,
-        },
+        attributes: {'trafficType': 'account', 'a': 1, 'b': 'x', 'c': true},
       );
 
       final consumer = transformContext(context);
@@ -60,9 +49,7 @@ void main() {
 
     test('trafficType is not trimmed on the way through', () {
       final context = EvaluationContext(
-        attributes: {
-          'trafficType': '  account  ',
-        },
+        attributes: {'trafficType': '  account  '},
       );
 
       final consumer = transformContext(context);
@@ -71,11 +58,7 @@ void main() {
     });
 
     test('empty attributes-after-strip', () {
-      final context = EvaluationContext(
-        attributes: {
-          'trafficType': 'user',
-        },
-      );
+      final context = EvaluationContext(attributes: {'trafficType': 'user'});
 
       final consumer = transformContext(context);
 
@@ -84,10 +67,7 @@ void main() {
 
     test('returned attributes map is a fresh instance', () {
       final context = EvaluationContext(
-        attributes: {
-          'trafficType': 'user',
-          'foo': 'bar',
-        },
+        attributes: {'trafficType': 'user', 'foo': 'bar'},
       );
 
       final consumer = transformContext(context);
@@ -96,11 +76,7 @@ void main() {
     });
 
     test('missing trafficType throws', () {
-      final context = EvaluationContext(
-        attributes: {
-          'foo': 'bar',
-        },
-      );
+      final context = EvaluationContext(attributes: {'foo': 'bar'});
 
       expect(
         () => transformContext(context),
@@ -113,11 +89,7 @@ void main() {
     });
 
     test('trafficType is a non-String throws', () {
-      final context = EvaluationContext(
-        attributes: {
-          'trafficType': 42,
-        },
-      );
+      final context = EvaluationContext(attributes: {'trafficType': 42});
 
       expect(
         () => transformContext(context),
@@ -130,11 +102,7 @@ void main() {
     });
 
     test('trafficType is an empty string throws', () {
-      final context = EvaluationContext(
-        attributes: {
-          'trafficType': '',
-        },
-      );
+      final context = EvaluationContext(attributes: {'trafficType': ''});
 
       expect(
         () => transformContext(context),
@@ -147,11 +115,7 @@ void main() {
     });
 
     test('trafficType is whitespace-only throws', () {
-      final context = EvaluationContext(
-        attributes: {
-          'trafficType': '   ',
-        },
-      );
+      final context = EvaluationContext(attributes: {'trafficType': '   '});
 
       expect(
         () => transformContext(context),
@@ -164,11 +128,7 @@ void main() {
     });
 
     test('trafficType explicitly null throws', () {
-      final context = EvaluationContext(
-        attributes: {
-          'trafficType': null,
-        },
-      );
+      final context = EvaluationContext(attributes: {'trafficType': null});
 
       expect(
         () => transformContext(context),
