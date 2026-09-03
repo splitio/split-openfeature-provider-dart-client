@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:splitio_client_side/splitio_client_side.dart';
 
 /// A hand-rolled fake SplitClient for testing. Stubs getTreatmentWithConfig;
 /// all other abstract methods throw UnimplementedError.
 final class FakeSplitClient implements SplitClient {
+  final Completer<void> readyCompleter = Completer<void>();
+  final Completer<void> timeoutCompleter = Completer<void>();
+  final StreamController<List<String>> updatesController =
+      StreamController<List<String>>.broadcast();
+  bool _disposed = false;
   final List<GetTreatmentWithConfigCall> calls = [];
 
   EvaluationResult Function(String flag, Map<String, Object?>? attrs)
@@ -78,24 +85,39 @@ final class FakeSplitClient implements SplitClient {
   }) => throw UnimplementedError('FakeSplitClient.track not stubbed');
 
   @override
-  Future<void> whenReady() =>
-      throw UnimplementedError('FakeSplitClient.whenReady not stubbed');
+  Future<void> whenReady() => readyCompleter.future;
 
   @override
-  Future<void> whenTimeout() =>
-      throw UnimplementedError('FakeSplitClient.whenTimeout not stubbed');
+  Future<void> whenTimeout() => timeoutCompleter.future;
 
   @override
-  Stream<List<String>> whenUpdated() =>
-      throw UnimplementedError('FakeSplitClient.whenUpdated not stubbed');
+  Stream<List<String>> whenUpdated() => updatesController.stream;
 
   @override
   Future<void> flush() =>
       throw UnimplementedError('FakeSplitClient.flush not stubbed');
 
   @override
-  Future<void> destroy() =>
-      throw UnimplementedError('FakeSplitClient.destroy not stubbed');
+  Future<void> destroy() async {
+    if (_disposed) return;
+    _disposed = true;
+    await updatesController.close();
+  }
+
+  /// Test helper: completes the ready future.
+  void simulateReady() {
+    if (!readyCompleter.isCompleted) readyCompleter.complete();
+  }
+
+  /// Test helper: completes the timeout future.
+  void simulateTimeout() {
+    if (!timeoutCompleter.isCompleted) timeoutCompleter.complete();
+  }
+
+  /// Test helper: emits a flag-update event.
+  void simulateUpdate(List<String> flags) {
+    updatesController.add(List<String>.unmodifiable(flags));
+  }
 }
 
 final class GetTreatmentWithConfigCall {
