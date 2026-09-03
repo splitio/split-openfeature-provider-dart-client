@@ -76,13 +76,25 @@ final class FakeSplitClient implements SplitClient {
     'FakeSplitClient.getTreatmentsWithConfigByFlagSets not stubbed',
   );
 
+  final List<TrackCall> trackCalls = [];
+
   @override
   bool track(
     String eventType,
     String trafficType, {
     double? value,
     Map<String, Object?>? properties,
-  }) => throw UnimplementedError('FakeSplitClient.track not stubbed');
+  }) {
+    trackCalls.add(
+      TrackCall(
+        eventType: eventType,
+        trafficType: trafficType,
+        value: value,
+        properties: properties,
+      ),
+    );
+    return true;
+  }
 
   @override
   Future<void> whenReady() => readyCompleter.future;
@@ -129,5 +141,19 @@ final class GetTreatmentWithConfigCall {
     required this.flag,
     required this.attributes,
     required this.opts,
+  });
+}
+
+final class TrackCall {
+  final String eventType;
+  final String trafficType;
+  final double? value;
+  final Map<String, Object?>? properties;
+
+  TrackCall({
+    required this.eventType,
+    required this.trafficType,
+    this.value,
+    this.properties,
   });
 }
