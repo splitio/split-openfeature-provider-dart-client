@@ -5,22 +5,21 @@ import 'fake_split_client.dart';
 /// Test double for [SplitFactory]. Returns cached [FakeSplitClient] per key
 /// (matching real SplitFactory behavior); records destroy() calls.
 class FakeSplitFactory implements SplitFactory {
-  FakeSplitFactory({String defaultKey = '__default__'})
-      : _defaultKey = defaultKey;
+  FakeSplitFactory({this.defaultKey = '__default__'});
 
-  final String _defaultKey;
+  final String defaultKey;
   final Map<String, FakeSplitClient> clientsByKey = {};
   int destroyCallCount = 0;
 
   /// The client returned for the default (no-arg) [client] call — created
   /// eagerly the first time [client] is invoked without a key.
-  FakeSplitClient get defaultClient => clientsByKey[_defaultKey]!;
+  FakeSplitClient get defaultClient => clientsByKey[defaultKey]!;
 
   @override
   SplitClient client([Object? key]) {
     final String k;
     if (key == null) {
-      k = _defaultKey;
+      k = defaultKey;
     } else if (key is String) {
       k = key;
     } else if (key is Key) {
@@ -37,6 +36,5 @@ class FakeSplitFactory implements SplitFactory {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

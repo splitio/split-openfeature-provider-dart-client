@@ -3,7 +3,9 @@ import 'package:split_openfeature_provider_dart_client/split_openfeature_provide
 import 'package:split_openfeature_provider_dart_client/src/types.dart';
 import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
 import 'package:splitio_client_side/splitio_client_side.dart'
-    hide Matcher, EvaluationContext; // Avoid collision with package:test and openfeature
+    hide
+        Matcher,
+        EvaluationContext; // Avoid collision with package:test and openfeature
 import 'support/fake_split_factory.dart';
 
 void main() {
@@ -51,11 +53,7 @@ void main() {
         throwsA(
           isA<OpenFeatureException>()
               .having((e) => e.errorCode, 'errorCode', ErrorCode.general)
-              .having(
-                (e) => e.message,
-                'message',
-                'Split SDK ready timed out',
-              ),
+              .having((e) => e.message, 'message', 'Split SDK ready timed out'),
         ),
       );
     });
@@ -70,14 +68,11 @@ void main() {
 
   group('resolveBooleanValue', () {
     test('treatment "on" returns true', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: 'on'));
-
-      final result = provider.resolveBooleanValue(
-        'flag_a',
-        false,
-        _ctx(),
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: 'on'),
       );
+
+      final result = provider.resolveBooleanValue('flag_a', false, _ctx());
 
       expect(result.value, isTrue);
       expect(result.variant, equals('on'));
@@ -87,21 +82,19 @@ void main() {
     });
 
     test('treatment "off" returns false', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: 'off'));
-
-      final result = provider.resolveBooleanValue(
-        'flag_a',
-        true,
-        _ctx(),
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: 'off'),
       );
+
+      final result = provider.resolveBooleanValue('flag_a', true, _ctx());
 
       expect(result.value, isFalse);
     });
 
     test('invalid boolean treatment throws parseError', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: 'invalid'));
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: 'invalid'),
+      );
 
       expect(
         () => provider.resolveBooleanValue('flag_a', false, _ctx()),
@@ -118,14 +111,11 @@ void main() {
 
   group('resolveStringValue', () {
     test('returns treatment string directly', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: 'variant_a'));
-
-      final result = provider.resolveStringValue(
-        'flag_a',
-        'default',
-        _ctx(),
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: 'variant_a'),
       );
+
+      final result = provider.resolveStringValue('flag_a', 'default', _ctx());
 
       expect(result.value, equals('variant_a'));
       expect(result.variant, equals('variant_a'));
@@ -135,21 +125,19 @@ void main() {
 
   group('resolveIntegerValue', () {
     test('parses treatment "42" as 42', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: '42'));
-
-      final result = provider.resolveIntegerValue(
-        'flag_a',
-        0,
-        _ctx(),
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: '42'),
       );
+
+      final result = provider.resolveIntegerValue('flag_a', 0, _ctx());
 
       expect(result.value, equals(42));
     });
 
     test('treatment "1.5" throws parseError', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: '1.5'));
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: '1.5'),
+      );
 
       expect(
         () => provider.resolveIntegerValue('flag_a', 0, _ctx()),
@@ -166,14 +154,11 @@ void main() {
 
   group('resolveDoubleValue', () {
     test('parses treatment "1.5" as 1.5', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: '1.5'));
-
-      final result = provider.resolveDoubleValue(
-        'flag_a',
-        0.0,
-        _ctx(),
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: '1.5'),
       );
+
+      final result = provider.resolveDoubleValue('flag_a', 0.0, _ctx());
 
       expect(result.value, equals(1.5));
     });
@@ -181,14 +166,11 @@ void main() {
 
   group('resolveStructureValue', () {
     test('parses JSON object', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: '{"a":1}'));
-
-      final result = provider.resolveStructureValue(
-        'flag_a',
-        const {},
-        _ctx(),
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: '{"a":1}'),
       );
+
+      final result = provider.resolveStructureValue('flag_a', const {}, _ctx());
 
       expect(result.value, equals({'a': 1}));
     });
@@ -211,8 +193,9 @@ void main() {
     });
 
     test('control treatment throws flagNotFound', () {
-      factory.defaultClient
-          .setTreatment(const EvaluationResult(treatment: 'control'));
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: 'control'),
+      );
 
       expect(
         () => provider.resolveStringValue('flag_a', 'def', _ctx()),
@@ -261,26 +244,33 @@ void main() {
       expect(factory.clientsByKey.length, equals(1));
     });
 
-    test('different targetingKey creates new client and emits configurationChanged', () async {
-      final events = <ProviderEvent>[];
-      final sub = provider.events.listen(events.add);
+    test(
+      'different targetingKey creates new client and emits configurationChanged',
+      () async {
+        final events = <ProviderEvent>[];
+        final sub = provider.events.listen(events.add);
 
-      final ctx1 = _ctx(targetingKey: 'a');
-      final ctx2 = _ctx(targetingKey: 'b');
+        final ctx1 = _ctx(targetingKey: 'a');
+        final ctx2 = _ctx(targetingKey: 'b');
 
-      final changeFuture = provider.onContextChanged(ctx1, ctx2);
-      await _pumpMicrotasks();
-      factory.clientsByKey['b']!.simulateReady();
-      await changeFuture;
+        final changeFuture = provider.onContextChanged(ctx1, ctx2);
+        await _pumpMicrotasks();
 
-      expect(factory.clientsByKey.containsKey('b'), isTrue);
-      expect(
-        events.where((e) => e.type == ProviderEventType.configurationChanged).length,
-        equals(1),
-      );
+        factory.clientsByKey['b']!.simulateReady();
+        await changeFuture;
+        await _pumpMicrotasks(); // Ensure all events are delivered
 
-      await sub.cancel();
-    });
+        expect(factory.clientsByKey.containsKey('b'), isTrue);
+        expect(
+          events
+              .where((e) => e.type == ProviderEventType.configurationChanged)
+              .length,
+          equals(1),
+        );
+
+        await sub.cancel();
+      },
+    );
 
     test('different targetingKey where new client times out errors', () async {
       final ctx1 = _ctx(targetingKey: 'a');
@@ -295,11 +285,7 @@ void main() {
         throwsA(
           isA<OpenFeatureException>()
               .having((e) => e.errorCode, 'errorCode', ErrorCode.general)
-              .having(
-                (e) => e.message,
-                'message',
-                'Split SDK ready timed out',
-              ),
+              .having((e) => e.message, 'message', 'Split SDK ready timed out'),
         ),
       );
     });
@@ -313,9 +299,12 @@ void main() {
 
       // Verify stream is closed by trying to listen
       var streamCompleted = false;
-      provider.events.listen(null, onDone: () {
-        streamCompleted = true;
-      });
+      provider.events.listen(
+        null,
+        onDone: () {
+          streamCompleted = true;
+        },
+      );
       await _pumpMicrotasks();
       expect(streamCompleted, isTrue);
     });
@@ -360,10 +349,7 @@ void main() {
       provider.track(
         'event1',
         _ctx(trafficType: 'account'),
-        details: TrackingEventDetails(
-          value: 1.5,
-          attributes: {'k': 'v'},
-        ),
+        details: TrackingEventDetails(value: 1.5, attributes: {'k': 'v'}),
       );
 
       expect(factory.defaultClient.trackCalls.length, equals(1));
@@ -410,8 +396,7 @@ EvaluationContext _ctx({
   String? targetingKey,
   String trafficType = 'user',
   Map<String, Object?> extra = const {},
-}) =>
-    EvaluationContext(
-      targetingKey: targetingKey,
-      attributes: {'trafficType': trafficType, ...extra},
-    );
+}) => EvaluationContext(
+  targetingKey: targetingKey,
+  attributes: {'trafficType': trafficType, ...extra},
+);
