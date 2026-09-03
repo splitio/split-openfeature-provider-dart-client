@@ -1,13 +1,15 @@
 import 'dart:async';
 
 import 'package:test/test.dart';
-import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart'
-    hide Matcher; // Avoid collision with package:test Matcher
+import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
 import 'package:split_openfeature_provider_dart_client/src/events.dart';
 import 'support/fake_split_client.dart';
 
 void main() {
-  Future<void> _flushMicrotasks() => Future.microtask(() {});
+  /// Flush the microtask queue and any pending timers to observe async emissions.
+  Future<void> flushMicrotasks() async {
+    await Future<void>.delayed(Duration.zero);
+  }
 
   group('attachSplitReadyHandlers', () {
     late FakeSplitClient fake;
@@ -18,31 +20,34 @@ void main() {
 
     setUp(() {
       fake = FakeSplitClient();
-      controller = StreamController<ProviderEvent>.broadcast();
+      controller = StreamController<ProviderEvent>.broadcast(sync: true);
       events = <ProviderEvent>[];
       controller.stream.listen(events.add);
       readyCount = 0;
       timeoutCount = 0;
     });
 
-    test('Emits ready then calls onSdkReady when ready future completes', () async {
-      attachSplitReadyHandlers(
-        fake,
-        controller,
-        onSdkReady: () => readyCount++,
-        onSdkTimedOut: () => timeoutCount++,
-      );
+    test(
+      'Emits ready then calls onSdkReady when ready future completes',
+      () async {
+        attachSplitReadyHandlers(
+          fake,
+          controller,
+          onSdkReady: () => readyCount++,
+          onSdkTimedOut: () => timeoutCount++,
+        );
 
-      fake.simulateReady();
-      await _flushMicrotasks();
+        fake.simulateReady();
+        await flushMicrotasks();
 
-      expect(events.length, equals(1));
-      expect(events.single.type, equals(ProviderEventType.ready));
-      expect(events.single.metadata, isEmpty);
-      expect(events.single.flagsChanged, isEmpty);
-      expect(readyCount, equals(1));
-      expect(timeoutCount, equals(0));
-    });
+        expect(events.length, equals(1));
+        expect(events.single.type, equals(ProviderEventType.ready));
+        expect(events.single.metadata, isEmpty);
+        expect(events.single.flagsChanged, isEmpty);
+        expect(readyCount, equals(1));
+        expect(timeoutCount, equals(0));
+      },
+    );
 
     test('Ordering: event emitted before callback', () async {
       final order = <String>[];
@@ -56,7 +61,7 @@ void main() {
       );
 
       fake.simulateReady();
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(order, equals(['event', 'callback']));
     });
@@ -70,7 +75,7 @@ void main() {
       );
 
       fake.simulateTimeout();
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(events, isEmpty);
       expect(readyCount, equals(0));
@@ -86,9 +91,9 @@ void main() {
       );
 
       fake.simulateReady();
-      await _flushMicrotasks();
+      await flushMicrotasks();
       fake.simulateTimeout();
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(readyCount, equals(1));
       expect(timeoutCount, equals(0));
@@ -104,9 +109,9 @@ void main() {
       );
 
       fake.simulateTimeout();
-      await _flushMicrotasks();
+      await flushMicrotasks();
       fake.simulateReady();
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(readyCount, equals(0));
       expect(timeoutCount, equals(1));
@@ -121,7 +126,7 @@ void main() {
 
     setUp(() {
       fake = FakeSplitClient();
-      controller = StreamController<ProviderEvent>.broadcast();
+      controller = StreamController<ProviderEvent>.broadcast(sync: true);
       events = <ProviderEvent>[];
       controller.stream.listen(events.add);
     });
@@ -130,10 +135,13 @@ void main() {
       attachSplitUpdateHandler(fake, controller);
 
       fake.simulateUpdate(['a', 'b']);
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(events.length, equals(1));
-      expect(events.single.type, equals(ProviderEventType.configurationChanged));
+      expect(
+        events.single.type,
+        equals(ProviderEventType.configurationChanged),
+      );
       expect(events.single.flagsChanged, equals(['a', 'b']));
       expect(events.single.metadata, isEmpty);
     });
@@ -143,7 +151,7 @@ void main() {
 
       fake.simulateUpdate(['a']);
       fake.simulateUpdate(['b', 'c']);
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(events.length, equals(2));
       expect(events[0].flagsChanged, equals(['a']));
@@ -154,7 +162,7 @@ void main() {
       attachSplitUpdateHandler(fake, controller);
 
       fake.simulateUpdate(<String>[]);
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(events.length, equals(1));
       expect(events.single.flagsChanged, isEmpty);
@@ -166,7 +174,7 @@ void main() {
       await subscription.cancel();
 
       fake.simulateUpdate(['x']);
-      await _flushMicrotasks();
+      await flushMicrotasks();
 
       expect(events, isEmpty);
     });
