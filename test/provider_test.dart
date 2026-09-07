@@ -245,7 +245,7 @@ void main() {
     });
 
     test(
-      'different targetingKey creates new client and emits configurationChanged',
+      'different targetingKey creates new client and emits contextChanged',
       () async {
         final events = <ProviderEvent>[];
         final sub = provider.events.listen(events.add);
@@ -263,7 +263,7 @@ void main() {
         expect(factory.clientsByKey.containsKey('b'), isTrue);
         expect(
           events
-              .where((e) => e.type == ProviderEventType.configurationChanged)
+              .where((e) => e.type == ProviderEventType.contextChanged)
               .length,
           equals(1),
         );
