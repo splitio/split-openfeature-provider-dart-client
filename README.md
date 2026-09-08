@@ -37,7 +37,8 @@ responsibility.
 ```dart
 import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
 import 'package:split_openfeature_provider_dart_client/split_openfeature_provider_dart_client.dart';
-import 'package:splitio_client_side/splitio_client_side.dart';
+import 'package:splitio_client_side/splitio_client_side.dart'
+    show SplitFactory, SplitClientConfig;
 
 Future<void> main() async {
   final splitFactory = SplitFactory.create(
@@ -68,7 +69,7 @@ evaluation:
   values are `'user'` or `'account'`.
 
 ```dart
-await OpenFeatureAPI.instance.setContext(
+await OpenFeatureAPI.instance.setEvaluationContextAndWait(
   EvaluationContext(
     targetingKey: 'TARGETING_KEY',
     attributes: {'trafficType': 'account'},
@@ -95,7 +96,7 @@ Attributes on the `EvaluationContext` (other than `trafficType`) are forwarded
 to Split as evaluation attributes.
 
 ```dart
-await OpenFeatureAPI.instance.setContext(
+await OpenFeatureAPI.instance.setEvaluationContextAndWait(
   EvaluationContext(
     targetingKey: 'TARGETING_KEY',
     attributes: {
@@ -148,7 +149,7 @@ client.addHandler(ProviderEventType.configurationChanged, (details) {
 and the current context must have a valid `trafficType`.
 
 ```dart
-await OpenFeatureAPI.instance.setContext(
+await OpenFeatureAPI.instance.setEvaluationContextAndWait(
   EvaluationContext(
     targetingKey: 'user-123',
     attributes: {'trafficType': 'account'},
@@ -170,14 +171,14 @@ properties.
 
 ## Reconciling context changes
 
-Calling `OpenFeatureAPI.instance.setContext(newContext)` with a different
-`targetingKey` triggers the provider's `onContextChanged`. The provider
+Calling `OpenFeatureAPI.instance.setEvaluationContextAndWait(newContext)` with
+a different `targetingKey` triggers the provider's `onContextChanged`. The provider
 rebinds to a new Split client for the new key, cancels the previous flag
 update subscription, waits for the new client to become ready, and emits
 `ProviderEventType.configurationChanged`.
 
 If the new client times out before becoming ready, the future returned by
-`setContext` completes with an `OpenFeatureException`
+`setEvaluationContextAndWait` completes with an `OpenFeatureException`
 (`ErrorCode.general`, `'Split SDK ready timed out'`).
 
 ## Shutting down
