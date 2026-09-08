@@ -134,7 +134,12 @@ final class OpenFeatureSplitProvider
     EvaluationContext newContext,
   ) async {
     final newKey = newContext.targetingKey;
-    if (newKey == null || newKey == previousContext.targetingKey) return;
+    if (newKey == null || newKey == previousContext.targetingKey) {
+      _events.add(
+        ProviderEvent(type: ProviderEventType.contextChanged),
+      );
+      return;
+    }
 
     await _updateSubscription?.cancel();
     _updateSubscription = null;
@@ -146,7 +151,7 @@ final class OpenFeatureSplitProvider
       _events,
       onSdkReady: () {
         _events.add(
-          ProviderEvent(type: ProviderEventType.configurationChanged),
+          ProviderEvent(type: ProviderEventType.contextChanged),
         );
         ready.complete();
       },
