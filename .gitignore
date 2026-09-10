@@ -7,3 +7,9 @@ pubspec_overrides.yaml
 
 # Local manual test harness — never committed.
 example/
+
+# Local agent / editor config and design notes — never committed.
+.agents/
+.claude/
+docs/
+RESOURCES.md

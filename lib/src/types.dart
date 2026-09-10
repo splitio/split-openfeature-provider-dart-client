@@ -11,10 +11,17 @@ const controlTreatment = 'control';
 /// Exposed as a constant so tests and callers can assert on it exactly.
 const controlValueErrorMessage = "Received the 'control' value from Split.";
 
-/// Error message used when the EvaluationContext lacks a valid trafficType.
+/// Error message used when the EvaluationContext has a present-but-invalid trafficType.
 /// Exposed as a constant so tests and callers can assert on it exactly.
 const invalidTrafficTypeMessage =
     "EvaluationContext requires a non-empty String 'trafficType' attribute.";
+
+/// Error message used when track() is called without a trafficType.
+/// Exposed as a constant so tests and callers can assert on it exactly.
+const missingTrafficTypeMessage =
+    "track() requires a 'trafficType' attribute on the EvaluationContext. "
+    "Call OpenFeatureAPI.setEvaluationContext with a non-empty String "
+    "'trafficType' before invoking track().";
 
 /// Internal representation of a targeting key, traffic type, and attributes
 /// extracted from an OpenFeature EvaluationContext.
@@ -36,9 +43,14 @@ final class Consumer {
   /// against the factory's key. See RESOURCES.md §3.
   final String? targetingKey;
 
-  /// Split traffic type; defaults to 'user' when transformContext produces
-  /// a Consumer for a context that does not specify one.
-  final String trafficType;
+  /// Split traffic type. Nullable; required only when calling track().
+  ///
+  /// Evaluations (resolve*Value) do not use trafficType — Split's client-side
+  /// evaluation ignores it. Present-but-invalid values (non-String, empty,
+  /// whitespace-only) are rejected in transformContext. Missing or explicit
+  /// null values are allowed; the provider will throw at track() time if
+  /// trafficType is still null.
+  final String? trafficType;
 
   /// Everything on the EvaluationContext other than targetingKey /
   /// trafficType — forwarded to Split as attributes for evaluation.

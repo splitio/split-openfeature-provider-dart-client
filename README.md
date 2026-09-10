@@ -7,11 +7,7 @@ contract defined by `openfeature_dart_client_sdk`.
 ## Overview
 
 This provider lets you evaluate Split feature flags through OpenFeature's
-standard client-side (static-context) API. It is a Dart port of Split's
-[JavaScript web provider](https://github.com/splitio/split-openfeature-provider-web-js),
-matching its behavior surface-for-surface where the Dart SDK supports it. See
-the "Divergences from the JS provider" section below for the two documented
-differences.
+standard client-side (static-context) API.
 
 ## Getting started
 
@@ -22,9 +18,9 @@ and must be declared alongside this provider.
 
 ```yaml
 dependencies:
-  split_openfeature_provider_dart_client: ^0.0.1
+  split_openfeature_provider_dart_client: ^0.0.1-beta.1
   openfeature_dart_client_sdk: ^0.0.1-beta.1
-  splitio_client_side: ^1.0.0
+  splitio_client_side: ^1.1.0
 ```
 
 ### Register the Split provider with OpenFeature
@@ -61,18 +57,19 @@ Future<void> main() async {
 After registration you use OpenFeature's evaluation API as documented on
 [openfeature.dev](https://docs.openfeature.dev/docs/reference/concepts/evaluation-api).
 
-The provider requires two fields on every `EvaluationContext` used for
+The provider uses one field on every `EvaluationContext` used for
 evaluation:
 
 - `targetingKey` — identifies the subject of evaluation.
-- `trafficType` — REQUIRED attribute (see the divergences section). Common
-  values are `'user'` or `'account'`.
+
+`trafficType` is optional on the evaluation context for flag lookups (Split's
+client-side evaluation ignores it). It is required only when calling
+[`track`](#tracking).
 
 ```dart
 await OpenFeatureAPI.instance.setEvaluationContextAndWait(
   EvaluationContext(
     targetingKey: 'TARGETING_KEY',
-    attributes: {'trafficType': 'account'},
   ),
 );
 
@@ -100,7 +97,6 @@ await OpenFeatureAPI.instance.setEvaluationContextAndWait(
   EvaluationContext(
     targetingKey: 'TARGETING_KEY',
     attributes: {
-      'trafficType': 'account',
       'plan': 'premium',
       'coupon': 'WELCOME10',
     },
@@ -146,12 +142,15 @@ client.addHandler(ProviderEventType.configurationChanged, (details) {
 ## Tracking
 
 `track` forwards to Split's event tracker. The event name must be non-empty
-and the current context must have a valid `trafficType`.
+and the current `EvaluationContext` MUST carry a non-empty String
+`trafficType` attribute — call `setEvaluationContext` with a valid
+`trafficType` before invoking `track()`.
 
 ```dart
 await OpenFeatureAPI.instance.setEvaluationContextAndWait(
   EvaluationContext(
     targetingKey: 'user-123',
+    // trafficType is REQUIRED for track(); must be a non-empty String.
     attributes: {'trafficType': 'account'},
   ),
 );
@@ -168,6 +167,12 @@ client.track(
 `TrackingEventDetails.value` is a `num?`; integer values are forwarded to
 Split as doubles. `attributes` on the details is forwarded as Split event
 properties.
+
+If `trafficType` is missing when `track()` is called, the provider throws
+`OpenFeatureException(ErrorCode.invalidContext, ...)`. Note that the
+OpenFeature client's `track()` is fire-and-forget per spec, so it swallows the
+exception; the provider also emits a `print` diagnostic tagged
+`[split_openfeature_provider]` so the refusal is observable in the console.
 
 ## Reconciling context changes
 
@@ -191,15 +196,16 @@ the Split factory, and closes the event stream.
 await provider.shutdown();
 ```
 
-## Divergences from the JS provider
+## Behavior notes
 
-Two intentional differences from `split-openfeature-provider-web-js`:
-
-1. **`trafficType` is required.** The JS provider defaults `trafficType` to
-   `'user'` when a context omits it. This provider throws
-   `OpenFeatureException(ErrorCode.invalidContext, ...)` instead. Silently
-   defaulting can mask misconfigured contexts and produce incorrect
-   evaluations against Split's traffic-type-scoped rollouts.
+1. **`trafficType` is required at `track()` time, not evaluation time.**
+   Split's client-side evaluation ignores `trafficType`, so it is optional on
+   the `EvaluationContext` for `resolve*Value` calls. Calling `track()`
+   without a `trafficType` throws
+   `OpenFeatureException(ErrorCode.invalidContext, ...)` rather than silently
+   defaulting, which would misattribute tracking events across traffic types.
+   Present-but-invalid values (non-String, empty String, whitespace-only
+   String) are rejected at context transform time.
 2. **No `ready-from-cache` / no update `type` metadata.** The Split Dart
    client SDK does not currently expose an `SDK_READY_FROM_CACHE` equivalent
    or an update-`type` field on flag-change events, so the provider never

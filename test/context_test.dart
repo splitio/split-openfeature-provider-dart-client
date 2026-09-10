@@ -75,17 +75,13 @@ void main() {
       expect(identical(consumer.attributes, context.attributes), isFalse);
     });
 
-    test('missing trafficType throws', () {
+    test('missing trafficType returns null trafficType', () {
       final context = EvaluationContext(attributes: {'foo': 'bar'});
 
-      expect(
-        () => transformContext(context),
-        throwsA(
-          isA<OpenFeatureException>()
-              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
-              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-        ),
-      );
+      final consumer = transformContext(context);
+
+      expect(consumer.trafficType, isNull);
+      expect(consumer.attributes, equals({'foo': 'bar'}));
     });
 
     test('trafficType is a non-String throws', () {
@@ -127,17 +123,13 @@ void main() {
       );
     });
 
-    test('trafficType explicitly null throws', () {
+    test('trafficType explicitly null returns null trafficType', () {
       final context = EvaluationContext(attributes: {'trafficType': null});
 
-      expect(
-        () => transformContext(context),
-        throwsA(
-          isA<OpenFeatureException>()
-              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
-              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-        ),
-      );
+      final consumer = transformContext(context);
+
+      expect(consumer.trafficType, isNull);
+      expect(consumer.attributes.isEmpty, isTrue);
     });
   });
 }

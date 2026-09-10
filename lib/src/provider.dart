@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
-import 'package:splitio_client_side/splitio_client_side.dart'
-    hide EvaluationContext;
+import 'package:splitio_client_side/splitio_client_side.dart';
 
 import 'context.dart';
 import 'evaluation.dart';
 import 'events.dart';
 import 'parsers.dart';
+import 'types.dart';
 
 /// Split OpenFeature provider (client-side / static-context).
 ///
@@ -15,8 +15,9 @@ import 'parsers.dart';
 /// this provider; the provider does not own SDK-key/config concerns.
 ///
 /// Divergences from the JS reference provider:
-///  - Traffic type is REQUIRED on every EvaluationContext (see
-///    context.dart / RESOURCES.md §3 decision #6). No default trafficType.
+///  - Traffic type is optional on EvaluationContext but REQUIRED when
+///    calling track() (see context.dart / RESOURCES.md §3 decision #6).
+///    JS defaults to 'user'; Dart requires explicit trafficType at track() time.
 ///  - Split Dart SDK exposes no SDK_READY_FROM_CACHE equivalent, so this
 ///    provider never emits ProviderEventType.stale (RESOURCES.md §8).
 ///  - track() calls SplitClient.track(eventType, trafficType, ...) — the
@@ -135,9 +136,7 @@ final class OpenFeatureSplitProvider
   ) async {
     final newKey = newContext.targetingKey;
     if (newKey == null || newKey == previousContext.targetingKey) {
-      _events.add(
-        ProviderEvent(type: ProviderEventType.contextChanged),
-      );
+      _events.add(ProviderEvent(type: ProviderEventType.contextChanged));
       return;
     }
 
@@ -150,9 +149,7 @@ final class OpenFeatureSplitProvider
       _client,
       _events,
       onSdkReady: () {
-        _events.add(
-          ProviderEvent(type: ProviderEventType.contextChanged),
-        );
+        _events.add(ProviderEvent(type: ProviderEventType.contextChanged));
         ready.complete();
       },
       onSdkTimedOut: () => ready.completeError(
@@ -187,9 +184,19 @@ final class OpenFeatureSplitProvider
       );
     }
     final consumer = transformContext(context);
+    if (consumer.trafficType == null) {
+      // OpenFeatureClient.track swallows exceptions per spec, so log
+      // before throwing to keep the refusal observable.
+      // ignore: avoid_print
+      print('[split_openfeature_provider] $missingTrafficTypeMessage');
+      throw OpenFeatureException(
+        missingTrafficTypeMessage,
+        errorCode: ErrorCode.invalidContext,
+      );
+    }
     _client.track(
       trackingEventName,
-      consumer.trafficType,
+      consumer.trafficType!,
       value: details?.value?.toDouble(),
       properties: details?.attributes,
     );

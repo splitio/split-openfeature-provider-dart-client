@@ -1,11 +1,11 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:split_openfeature_provider_dart_client/split_openfeature_provider_dart_client.dart';
 import 'package:split_openfeature_provider_dart_client/src/types.dart';
 import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
 import 'package:splitio_client_side/splitio_client_side.dart'
-    hide
-        Matcher,
-        EvaluationContext; // Avoid collision with package:test and openfeature
+    hide Matcher; // Avoid collision with package:test
 import 'support/fake_split_factory.dart';
 
 void main() {
@@ -209,19 +209,29 @@ void main() {
   });
 
   group('resolve — invalid context propagates', () {
-    test('missing trafficType throws invalidContext', () {
-      final ctx = EvaluationContext(attributes: {});
+    test('empty string trafficType throws invalidContext', () {
+      final ctx = EvaluationContext(attributes: {'trafficType': ''});
 
       expect(
         () => provider.resolveBooleanValue('flag_a', false, ctx),
         throwsA(
-          isA<OpenFeatureException>().having(
-            (e) => e.errorCode,
-            'errorCode',
-            ErrorCode.invalidContext,
-          ),
+          isA<OpenFeatureException>()
+              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
+              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
         ),
       );
+    });
+
+    test('evaluation succeeds when context has no trafficType', () {
+      factory.defaultClient.setTreatment(
+        const EvaluationResult(treatment: 'on'),
+      );
+      final ctx = EvaluationContext(attributes: {});
+
+      final result = provider.resolveBooleanValue('flag_a', false, ctx);
+
+      expect(result.value, isTrue);
+      expect(result.variant, equals('on'));
     });
   });
 
@@ -381,6 +391,84 @@ void main() {
       expect(factory.defaultClient.trackCalls.length, equals(1));
       expect(factory.defaultClient.trackCalls[0].value, equals(42.0));
     });
+
+    test('track with no trafficType throws missingTrafficTypeMessage', () {
+      final ctx = EvaluationContext(attributes: {});
+
+      expect(
+        () => provider.track('event_no_tt', ctx),
+        throwsA(
+          isA<OpenFeatureException>()
+              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
+              .having((e) => e.message, 'message', missingTrafficTypeMessage),
+        ),
+      );
+
+      expect(factory.defaultClient.trackCalls, isEmpty);
+    });
+
+    test('track with no trafficType prints diagnostic before throwing', () {
+      final ctx = EvaluationContext(attributes: {});
+      final logs = _capturePrints(() {
+        expect(
+          () => provider.track('event_no_tt', ctx),
+          throwsA(isA<OpenFeatureException>()),
+        );
+      });
+
+      expect(logs, hasLength(1));
+      expect(logs.single, contains(missingTrafficTypeMessage));
+      expect(logs.single, contains('split_openfeature_provider'));
+    });
+
+    test('track with valid trafficType does not print diagnostic', () {
+      final logs = _capturePrints(() {
+        provider.track('event_ok', _ctx());
+      });
+
+      expect(logs, isEmpty);
+    });
+
+    test(
+      'track with present-but-invalid trafficType throws invalidTrafficTypeMessage',
+      () {
+        final ctx = EvaluationContext(attributes: {'trafficType': ''});
+
+        expect(
+          () => provider.track('event_bad_tt', ctx),
+          throwsA(
+            isA<OpenFeatureException>()
+                .having(
+                  (e) => e.errorCode,
+                  'errorCode',
+                  ErrorCode.invalidContext,
+                )
+                .having((e) => e.message, 'message', invalidTrafficTypeMessage),
+          ),
+        );
+
+        expect(factory.defaultClient.trackCalls, isEmpty);
+      },
+    );
+
+    test('empty event name is checked before missing trafficType', () {
+      final ctx = EvaluationContext(attributes: {});
+
+      expect(
+        () => provider.track('', ctx),
+        throwsA(
+          isA<OpenFeatureException>()
+              .having((e) => e.errorCode, 'errorCode', ErrorCode.parseError)
+              .having(
+                (e) => e.message,
+                'message',
+                'Missing eventName, required to track',
+              ),
+        ),
+      );
+
+      expect(factory.defaultClient.trackCalls, isEmpty);
+    });
   });
 }
 
@@ -390,6 +478,17 @@ Future<void> _pumpMicrotasks() async {
   for (var i = 0; i < 4; i++) {
     await Future<void>.delayed(Duration.zero);
   }
+}
+
+List<String> _capturePrints(void Function() body) {
+  final captured = <String>[];
+  runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      print: (self, parent, zone, line) => captured.add(line),
+    ),
+  );
+  return captured;
 }
 
 EvaluationContext _ctx({
