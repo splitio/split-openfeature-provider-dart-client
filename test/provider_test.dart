@@ -27,6 +27,13 @@ void main() {
     });
   });
 
+  group('ProviderHooks conformance (spec §2.3.1)', () {
+    test('provider exposes a hooks getter returning an empty list', () {
+      expect(provider, isA<ProviderHooks>());
+      expect((provider as ProviderHooks).hooks, isEmpty);
+    });
+  });
+
   group('initialize', () {
     test('completes when client becomes ready and emits ready event', () async {
       final events = <ProviderEvent>[];
@@ -299,6 +306,39 @@ void main() {
         ),
       );
     });
+
+    test(
+      'onContextChanged timeout emits PROVIDER_ERROR event (spec §2.8.4)',
+      () async {
+        final events = <ProviderEvent>[];
+        final sub = provider.events.listen(events.add);
+
+        final ctx1 = _ctx(targetingKey: 'a');
+        final ctx2 = _ctx(targetingKey: 'b');
+
+        final changeFuture = provider.onContextChanged(ctx1, ctx2);
+        await _pumpMicrotasks();
+        factory.clientsByKey['b']!.simulateTimeout();
+
+        await expectLater(changeFuture, throwsA(isA<OpenFeatureException>()));
+        await _pumpMicrotasks();
+
+        expect(
+          events.map((e) => e.type),
+          contains(ProviderEventType.error),
+          reason:
+              'Spec §2.8.4 requires PROVIDER_ERROR to be emitted when '
+              'onContextChanged terminates abnormally.',
+        );
+        final errorEvent = events.firstWhere(
+          (e) => e.type == ProviderEventType.error,
+        );
+        expect(errorEvent.errorCode, equals(ErrorCode.general));
+        expect(errorEvent.message, equals('Split SDK ready timed out'));
+
+        await sub.cancel();
+      },
+    );
   });
 
   group('shutdown', () {
@@ -335,6 +375,45 @@ void main() {
 
       await sub.cancel();
     });
+
+    test(
+      'shutdown is idempotent — second call is a no-op (spec §2.5.3)',
+      () async {
+        final initFuture = provider.initialize(EvaluationContext.empty);
+        await _pumpMicrotasks();
+        factory.defaultClient.simulateReady();
+        await initFuture;
+
+        await provider.shutdown();
+        await expectLater(provider.shutdown(), completes);
+        expect(factory.destroyCallCount, equals(1));
+      },
+    );
+
+    test(
+      'initialize after shutdown throws — provider is uninitialized (spec §2.5.2)',
+      () async {
+        final initFuture = provider.initialize(EvaluationContext.empty);
+        await _pumpMicrotasks();
+        factory.defaultClient.simulateReady();
+        await initFuture;
+
+        await provider.shutdown();
+
+        await expectLater(
+          provider.initialize(EvaluationContext.empty),
+          throwsA(
+            isA<OpenFeatureException>()
+                .having((e) => e.errorCode, 'errorCode', ErrorCode.general)
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'Provider has been shut down',
+                ),
+          ),
+        );
+      },
+    );
   });
 
   group('track', () {

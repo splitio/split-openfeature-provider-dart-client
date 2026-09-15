@@ -18,7 +18,7 @@ and must be declared alongside this provider.
 
 ```yaml
 dependencies:
-  split_openfeature_provider_dart_client: ^0.0.1-beta.1
+  split_openfeature_provider_dart_client: ^0.1.0
   openfeature_dart_client_sdk: ^0.0.1-beta.1
   splitio_client_side: ^1.1.0
 ```
@@ -217,6 +217,27 @@ await provider.shutdown();
 Pure Dart. Runs everywhere `splitio_client_side` runs: Dart VM (server, CLI),
 Flutter (Android, iOS, Web, Desktop), and browser-compiled Dart. The provider
 package contains no `dart:html`, `dart:io`, or `dart:ffi` imports.
+
+## OpenFeature specification compliance
+
+This provider targets the [OpenFeature specification v0.9.0][spec-v0.9.0].
+Section 2 (Provider) conformance:
+
+| Clause | Status | Notes |
+| --- | --- | --- |
+| 2.1.1 metadata name | Yes | `metadata.name` returns `"split"`. |
+| 2.2 flag resolution (all types) | Yes | Boolean / string / integer / double / structure supported. |
+| 2.2.5 reason | Yes | Populated as `"TARGETING_MATCH"` for successful evaluations. |
+| 2.2.9 flag metadata | Yes | Raw Split treatment config JSON exposed under `flagMetadata['config']`. |
+| 2.3.1 provider hooks mechanism | Yes | Empty hook list; no provider-managed hooks. |
+| 2.4.1 `initialize` with `domain` | Yes | Signature accepts `domain`; provider is not domain-scoped. |
+| 2.5.1–2.5.3 shutdown | Yes | Idempotent; provider rejects `initialize` after shutdown. |
+| 2.6.1 `onContextChanged` | Yes | Reconciles by rebinding to a new Split client for the new targeting key. |
+| 2.7.1 tracking | Yes | `track` forwards to Split, requires a `trafficType` attribute. |
+| 2.8.1–2.8.4 provider events | Yes | Emits `PROVIDER_READY`, `PROVIDER_ERROR`, `PROVIDER_CONFIGURATION_CHANGED`, and `PROVIDER_CONTEXT_CHANGED`. |
+| `PROVIDER_STALE` | Not emitted | The Split Dart client SDK does not expose a `SDK_READY_FROM_CACHE` signal today. |
+
+[spec-v0.9.0]: https://github.com/open-feature/spec/tree/v0.9.0
 
 ## License
 

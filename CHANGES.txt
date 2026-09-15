@@ -1,3 +1,0 @@
-0.0.1-beta.1 (September 10, 2026)
-  - First beta release.
-  - Up to date with openfeature_dart_client_sdk 0.0.1-beta.1, and splitio_client_side 1.1.0

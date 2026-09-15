@@ -29,6 +29,7 @@ final class OpenFeatureSplitProvider
         ShutdownProvider,
         ContextReconciliationProvider,
         ProviderEventSource,
+        ProviderHooks,
         TrackingProvider {
   OpenFeatureSplitProvider(this._factory) : _client = _factory.client();
 
@@ -37,15 +38,27 @@ final class OpenFeatureSplitProvider
   final StreamController<ProviderEvent> _events =
       StreamController<ProviderEvent>.broadcast();
   StreamSubscription<List<String>>? _updateSubscription;
+  bool _shutdownCalled = false;
 
   @override
   ProviderMetadata get metadata => const ProviderMetadata(name: 'split');
+
+  @override
+  List<Hook> get hooks => const [];
 
   @override
   Stream<ProviderEvent> get events => _events.stream;
 
   @override
   Future<void> initialize(EvaluationContext context, {String? domain}) {
+    if (_shutdownCalled) {
+      return Future.error(
+        OpenFeatureException(
+          'Provider has been shut down',
+          errorCode: ErrorCode.general,
+        ),
+      );
+    }
     final ready = Completer<void>();
     attachSplitReadyHandlers(
       _client,
@@ -165,6 +178,8 @@ final class OpenFeatureSplitProvider
 
   @override
   Future<void> shutdown() async {
+    if (_shutdownCalled) return;
+    _shutdownCalled = true;
     await _updateSubscription?.cancel();
     _updateSubscription = null;
     await _factory.destroy();

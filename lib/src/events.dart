@@ -13,9 +13,10 @@ typedef TimedOutCallback = void Function();
 ///   invokes onSdkReady. (Empty metadata is a divergence from the JS
 ///   provider — the Split Dart client SDK does not expose SdkReadyMetadata.
 ///   See RESOURCES.md §8.)
-/// - Timeout path: invokes onSdkTimedOut. Does NOT emit an error event on
-///   the stream — the provider's initialize() throws on timeout and the OF
-///   SDK routes that into its own error path.
+/// - Timeout path: emits ProviderEventType.error with errorCode
+///   ErrorCode.general and message 'Split SDK ready timed out', then
+///   invokes onSdkTimedOut. Spec §2.8.3 requires the provider to emit
+///   PROVIDER_ERROR before initialize() terminates abnormally.
 ///
 /// First-wins: exactly one of onSdkReady / onSdkTimedOut fires, even if
 /// both futures complete.
@@ -37,6 +38,13 @@ void attachSplitReadyHandlers(
   client.whenTimeout().then((_) {
     if (done) return;
     done = true;
+    controller.add(
+      ProviderEvent(
+        type: ProviderEventType.error,
+        errorCode: ErrorCode.general,
+        message: 'Split SDK ready timed out',
+      ),
+    );
     onSdkTimedOut();
   });
 }

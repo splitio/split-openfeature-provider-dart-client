@@ -5,8 +5,9 @@ pubspec.lock
 pubspec_overrides.yaml
 .DS_Store
 
-# Local manual test harness — never committed.
-example/
+# Local manual test harness — never committed, except the pub.dev example.
+example/*
+!example/main.dart
 
 # Local agent / editor config and design notes — never committed.
 .agents/

@@ -1,7 +1,14 @@
 name: split_openfeature_provider_dart_client
 description: Split OpenFeature provider for Dart (client-side / static-context) — adapts splitio_client_side to the OpenFeature FeatureProvider contract.
-version: 0.0.1-beta.1
-publish_to: none
+version: 0.1.0
+homepage: https://github.com/splitio/split-openfeature-provider-dart-client
+repository: https://github.com/splitio/split-openfeature-provider-dart-client
+issue_tracker: https://github.com/splitio/split-openfeature-provider-dart-client/issues
+topics:
+  - openfeature
+  - feature-flags
+  - split
+  - feature-management
 
 environment:
   sdk: ^3.12.2

@@ -25,10 +25,9 @@ build; `AGENTS.md` wins on **how** to work.
 ## Project Overview
 
 **Split OpenFeature Provider for Dart** — a pure-Dart package that adapts the
-Split Dart client SDK (`splitio_client_side` from
-`/Users/emmanuelzamora/projects/harness/dart-client`) to the OpenFeature
-`FeatureProvider` contract defined by `openfeature_dart_client_sdk`
-(from `/Users/emmanuelzamora/projects/dart-server-sdk`).
+Split Dart client SDK (`splitio_client_side`, from the sibling `dart-client`
+repo) to the OpenFeature `FeatureProvider` contract defined by
+`openfeature_dart_client_sdk` (from the sibling `dart-server-sdk` repo).
 
 Working package name: **`split_openfeature_provider_dart_client`**  
 Primary language: **Dart** (3.0.0+)  
@@ -40,9 +39,9 @@ Desktop). No `dart:html` or `dart:io` in the provider package itself.
 Paradigm: **client-side / static-context** OpenFeature (matches the reference
 JS web provider).
 
-We are porting the reference JS provider at
-`/Users/emmanuelzamora/projects/split-openfeature-provider-web-js` — its file
-layout, semantics, and naming are the design source of truth.
+We are porting the reference JS provider from the sibling
+`split-openfeature-provider-web-js` repo — its file layout, semantics, and
+naming are the design source of truth.
 
 ## Build System
 
@@ -63,10 +62,9 @@ layout, semantics, and naming are the design source of truth.
 
 ### End-to-end tests (via `testing-dart-client`)
 
-E2E happens **outside this repo**, inside
-`/Users/emmanuelzamora/projects/harness/testing-dart-client`. That app hosts a
-browser harness driven by Selenium/QOS, with a page per OpenFeature endpoint
-under `/openfeature/`.
+E2E happens **outside this repo**, inside the sibling `testing-dart-client`
+repo. That app hosts a browser harness driven by Selenium/QOS, with a page
+per OpenFeature endpoint under `/openfeature/`.
 
 - **Wire the provider in**: add a `path:` dependency on this package to
   `testing-dart-client/pubspec.yaml`, then replace the placeholder in
@@ -253,10 +251,10 @@ Dart-specific complexity.
 
 Before implementing any feature or new port from the JS provider:
 
-1. **Confirm the reference behavior.** Open the corresponding TS file in
-   `/Users/emmanuelzamora/projects/split-openfeature-provider-web-js/src/lib/`
-   and read the exact semantics. If Dart differs (e.g. `int` vs `double`),
-   flag the divergence in the PR description.
+1. **Confirm the reference behavior.** Open the corresponding TS file under
+   `src/lib/` in the sibling `split-openfeature-provider-web-js` repo and
+   read the exact semantics. If Dart differs (e.g. `int` vs `double`), flag
+   the divergence in the PR description.
 2. **Write the failing unit test first** in `test/` — one test file per
    `lib/src/` module. Commit the failing test alone if the feature is
    user-visible.

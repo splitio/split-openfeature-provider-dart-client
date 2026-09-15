@@ -77,10 +77,36 @@ void main() {
       fake.simulateTimeout();
       await flushMicrotasks();
 
-      expect(events, isEmpty);
+      expect(events.length, equals(1));
+      expect(events.single.type, equals(ProviderEventType.error));
       expect(readyCount, equals(0));
       expect(timeoutCount, equals(1));
     });
+
+    test(
+      'Emits error event before onSdkTimedOut when timeout future completes',
+      () async {
+        final order = <String>[];
+        controller.stream.listen((e) => order.add('event:${e.type.name}'));
+
+        attachSplitReadyHandlers(
+          fake,
+          controller,
+          onSdkReady: () => order.add('callback:ready'),
+          onSdkTimedOut: () => order.add('callback:timedOut'),
+        );
+
+        fake.simulateTimeout();
+        await flushMicrotasks();
+
+        expect(order, equals(['event:error', 'callback:timedOut']));
+        expect(events.length, equals(1));
+        expect(events.single.type, equals(ProviderEventType.error));
+        expect(events.single.errorCode, equals(ErrorCode.general));
+        expect(events.single.message, equals('Split SDK ready timed out'));
+        expect(events.single.flagsChanged, isEmpty);
+      },
+    );
 
     test('First-wins: ready then timeout', () async {
       attachSplitReadyHandlers(
@@ -115,7 +141,8 @@ void main() {
 
       expect(readyCount, equals(0));
       expect(timeoutCount, equals(1));
-      expect(events, isEmpty);
+      expect(events.length, equals(1));
+      expect(events.single.type, equals(ProviderEventType.error));
     });
   });
 
