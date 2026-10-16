@@ -40,4 +40,23 @@ pipeline:
                       set -eu
                       dart pub get
                       dart analyze
-                      dart test
+                      dart test --coverage=coverage
+                      dart run coverage:format_coverage --package=. --lcov --check-ignore --report-on=lib -i coverage -o coverage/lcov.info
+                      test -s coverage/lcov.info
+              - step:
+                  name: harnessCoverage
+                  identifier: harnessCoverage
+                  when:
+                    stageStatus: Success
+                  template:
+                    templateRef: account.codeCoverage
+                    versionLabel: v1
+                    templateInputs:
+                      type: Run
+                      spec:
+                        envVariables:
+                          patch_coverage_percent: "80"
+                          file_path: coverage/lcov.info
+                          overall_coverage_percent: ""
+                          ignore_failure: "false"
+                          exclude: "**/.dart_tool/**,**/test/**,**/*_test.dart"
