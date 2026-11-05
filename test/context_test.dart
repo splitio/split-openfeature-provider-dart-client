@@ -1,5 +1,4 @@
 import 'package:test/test.dart';
-import 'package:split_openfeature_provider_dart_client/src/types.dart';
 import 'package:split_openfeature_provider_dart_client/src/context.dart';
 import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
 
@@ -84,43 +83,37 @@ void main() {
       expect(consumer.attributes, equals({'foo': 'bar'}));
     });
 
-    test('trafficType is a non-String throws', () {
-      final context = EvaluationContext(attributes: {'trafficType': 42});
-
-      expect(
-        () => transformContext(context),
-        throwsA(
-          isA<OpenFeatureException>()
-              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
-              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-        ),
+    test('trafficType a non-String is stripped, not thrown', () {
+      final context = EvaluationContext(
+        attributes: {'trafficType': 42, 'plan': 'pro'},
       );
+
+      final consumer = transformContext(context);
+
+      expect(consumer.trafficType, isNull);
+      expect(consumer.attributes, equals({'plan': 'pro'}));
     });
 
-    test('trafficType is an empty string throws', () {
-      final context = EvaluationContext(attributes: {'trafficType': ''});
-
-      expect(
-        () => transformContext(context),
-        throwsA(
-          isA<OpenFeatureException>()
-              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
-              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-        ),
+    test('trafficType an empty string is stripped, not thrown', () {
+      final context = EvaluationContext(
+        attributes: {'trafficType': '', 'plan': 'pro'},
       );
+
+      final consumer = transformContext(context);
+
+      expect(consumer.trafficType, isNull);
+      expect(consumer.attributes, equals({'plan': 'pro'}));
     });
 
-    test('trafficType is whitespace-only throws', () {
-      final context = EvaluationContext(attributes: {'trafficType': '   '});
-
-      expect(
-        () => transformContext(context),
-        throwsA(
-          isA<OpenFeatureException>()
-              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
-              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-        ),
+    test('trafficType whitespace-only is stripped, not thrown', () {
+      final context = EvaluationContext(
+        attributes: {'trafficType': '   ', 'plan': 'pro'},
       );
+
+      final consumer = transformContext(context);
+
+      expect(consumer.trafficType, isNull);
+      expect(consumer.attributes, equals({'plan': 'pro'}));
     });
 
     test('trafficType explicitly null returns null trafficType', () {

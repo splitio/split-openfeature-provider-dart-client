@@ -1,6 +1,6 @@
 name: split_openfeature_provider_dart_client
 description: Split OpenFeature provider for Dart (client-side / static-context) — adapts splitio_client_side to the OpenFeature FeatureProvider contract.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/splitio/split-openfeature-provider-dart-client
 repository: https://github.com/splitio/split-openfeature-provider-dart-client
 issue_tracker: https://github.com/splitio/split-openfeature-provider-dart-client/issues
@@ -14,10 +14,14 @@ environment:
   sdk: ^3.12.2
 
 dependencies:
-  openfeature_dart_client_sdk: ^0.0.1-beta.1
-  splitio_client_side: ^1.1.0
+  openfeature_dart_client_sdk: '>=0.0.1'
+  splitio_client_side: '>=2.0.0'
 
 dev_dependencies:
   coverage: ^1.15.0
   lints: ^6.0.0
-  test: ^1.26.3
+  # Floor required so `dart pub downgrade` does not pick 3.2.0, which looks for
+  # a frontend_server snapshot that Dart 3.12 no longer ships (tests fail to load).
+  frontend_server_client: ^4.0.0
+  # 1.26.3 resolves watcher 1.0.0 / pub_semver 2.0.0, which fail on Dart 3.12.
+  test: ^1.27.0

@@ -216,18 +216,21 @@ void main() {
   });
 
   group('resolve — invalid context propagates', () {
-    test('empty string trafficType throws invalidContext', () {
-      final ctx = EvaluationContext(attributes: {'trafficType': ''});
+    for (final bad in <Object>['', ' ', 42]) {
+      test('trafficType $bad does not reject evaluation (CTX-04)', () {
+        factory.defaultClient.setTreatment(
+          const EvaluationResult(treatment: 'on'),
+        );
+        final ctx = EvaluationContext(
+          attributes: {'trafficType': bad, 'plan': 'pro'},
+        );
 
-      expect(
-        () => provider.resolveBooleanValue('flag_a', false, ctx),
-        throwsA(
-          isA<OpenFeatureException>()
-              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
-              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-        ),
-      );
-    });
+        final result = provider.resolveBooleanValue('flag_a', false, ctx);
+
+        expect(result.value, isTrue);
+        expect(factory.defaultClient.calls.single.attributes, {'plan': 'pro'});
+      });
+    }
 
     test('evaluation succeeds when context has no trafficType', () {
       factory.defaultClient.setTreatment(
@@ -508,27 +511,48 @@ void main() {
       expect(logs, isEmpty);
     });
 
-    test(
-      'track with present-but-invalid trafficType throws invalidTrafficTypeMessage',
-      () {
-        final ctx = EvaluationContext(attributes: {'trafficType': ''});
+    for (final bad in <Object>['', ' ', 42]) {
+      test('track with trafficType "$bad" is refused and logged once', () {
+        final ctx = EvaluationContext(attributes: {'trafficType': bad});
+        late Object error;
+        final logs = _capturePrints(() {
+          try {
+            provider.track('event_bad_tt', ctx);
+          } catch (e) {
+            error = e;
+          }
+        });
 
         expect(
-          () => provider.track('event_bad_tt', ctx),
-          throwsA(
-            isA<OpenFeatureException>()
-                .having(
-                  (e) => e.errorCode,
-                  'errorCode',
-                  ErrorCode.invalidContext,
-                )
-                .having((e) => e.message, 'message', invalidTrafficTypeMessage),
-          ),
+          error,
+          isA<OpenFeatureException>()
+              .having((e) => e.errorCode, 'errorCode', ErrorCode.invalidContext)
+              .having((e) => e.message, 'message', invalidTrafficTypeMessage),
         );
-
+        expect(logs, hasLength(1));
+        expect(logs.single, startsWith('[split_openfeature_provider] '));
         expect(factory.defaultClient.trackCalls, isEmpty);
-      },
-    );
+      });
+    }
+
+    test('track with empty event name logs exactly once', () {
+      final logs = _capturePrints(() {
+        expect(() => provider.track('', _ctx()), throwsA(isA<Exception>()));
+      });
+      expect(logs, hasLength(1));
+      expect(logs.single, startsWith('[split_openfeature_provider] '));
+    });
+
+    test('track with missing trafficType logs exactly once', () {
+      final logs = _capturePrints(() {
+        expect(
+          () => provider.track('e', EvaluationContext(attributes: {})),
+          throwsA(isA<Exception>()),
+        );
+      });
+      expect(logs, hasLength(1));
+      expect(logs.single, contains(missingTrafficTypeMessage));
+    });
 
     test('empty event name is checked before missing trafficType', () {
       final ctx = EvaluationContext(attributes: {});

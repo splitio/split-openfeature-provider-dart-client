@@ -39,6 +39,11 @@ final class OpenFeatureSplitProvider
       StreamController<ProviderEvent>.broadcast();
   StreamSubscription<List<String>>? _updateSubscription;
   bool _shutdownCalled = false;
+  // Pending initialize / onContextChanged results; shutdown rejects them so
+  // setProviderAndWait and setContext never wait for a ready that shutdown
+  // suppresses.
+  Completer<void>? _pendingInit;
+  Completer<void>? _pendingContextChange;
 
   @override
   ProviderMetadata get metadata => const ProviderMetadata(name: 'split');
@@ -52,27 +57,58 @@ final class OpenFeatureSplitProvider
   @override
   Future<void> initialize(EvaluationContext context, {String? domain}) {
     if (_shutdownCalled) {
-      return Future.error(
-        OpenFeatureException(
-          'Provider has been shut down',
-          errorCode: ErrorCode.general,
-        ),
+      return Future.error(_shutDownException());
+    }
+    // Evaluate for the initial context's key from the first evaluation.
+    // SplitFactory.client(key) caches per key, so the factory's own key
+    // returns the existing default client.
+    final initialKey = context.targetingKey;
+    if (initialKey != null && initialKey.isNotEmpty) {
+      _client = _factory.client(initialKey);
+    }
+    final client = _client;
+    final ready = _pendingInit = Completer<void>();
+    attachSplitReadyHandlers(
+      client,
+      _events,
+      isCurrent: () => _isCurrent(client),
+      onSdkReady: () {
+        if (!ready.isCompleted) ready.complete();
+      },
+      onSdkTimedOut: () {
+        if (!ready.isCompleted) ready.completeError(_timeoutException());
+      },
+    );
+    _updateSubscription = attachSplitUpdateHandler(client, _events);
+    return ready.future;
+  }
+
+  bool _isCurrent(SplitClient client) =>
+      !_shutdownCalled && identical(client, _client);
+
+  void _emit(ProviderEventType type) {
+    if (_shutdownCalled || _events.isClosed) return;
+    _events.add(ProviderEvent(type: type));
+  }
+
+  static OpenFeatureException _shutDownException() => OpenFeatureException(
+    'Provider has been shut down',
+    errorCode: ErrorCode.general,
+  );
+
+  static OpenFeatureException _timeoutException() => OpenFeatureException(
+    'Split SDK ready timed out',
+    errorCode: ErrorCode.general,
+  );
+
+  Consumer _consumerForEvaluation(EvaluationContext context) {
+    if (_shutdownCalled) {
+      throw OpenFeatureException(
+        notReadyMessage,
+        errorCode: ErrorCode.providerNotReady,
       );
     }
-    final ready = Completer<void>();
-    attachSplitReadyHandlers(
-      _client,
-      _events,
-      onSdkReady: ready.complete,
-      onSdkTimedOut: () => ready.completeError(
-        OpenFeatureException(
-          'Split SDK ready timed out',
-          errorCode: ErrorCode.general,
-        ),
-      ),
-    );
-    _updateSubscription = attachSplitUpdateHandler(_client, _events);
-    return ready.future;
+    return transformContext(context);
   }
 
   @override
@@ -81,7 +117,11 @@ final class OpenFeatureSplitProvider
     bool defaultValue,
     EvaluationContext context,
   ) {
-    final d = evaluateTreatment(_client, flagKey, transformContext(context));
+    final d = evaluateTreatment(
+      _client,
+      flagKey,
+      _consumerForEvaluation(context),
+    );
     return ResolutionDetails<bool>(
       value: parseBooleanTreatment(d.value),
       variant: d.variant,
@@ -95,7 +135,7 @@ final class OpenFeatureSplitProvider
     String flagKey,
     String defaultValue,
     EvaluationContext context,
-  ) => evaluateTreatment(_client, flagKey, transformContext(context));
+  ) => evaluateTreatment(_client, flagKey, _consumerForEvaluation(context));
 
   @override
   ResolutionDetails<int> resolveIntegerValue(
@@ -103,7 +143,11 @@ final class OpenFeatureSplitProvider
     int defaultValue,
     EvaluationContext context,
   ) {
-    final d = evaluateTreatment(_client, flagKey, transformContext(context));
+    final d = evaluateTreatment(
+      _client,
+      flagKey,
+      _consumerForEvaluation(context),
+    );
     return ResolutionDetails<int>(
       value: parseValidInt(d.value),
       variant: d.variant,
@@ -118,7 +162,11 @@ final class OpenFeatureSplitProvider
     double defaultValue,
     EvaluationContext context,
   ) {
-    final d = evaluateTreatment(_client, flagKey, transformContext(context));
+    final d = evaluateTreatment(
+      _client,
+      flagKey,
+      _consumerForEvaluation(context),
+    );
     return ResolutionDetails<double>(
       value: parseValidDouble(d.value),
       variant: d.variant,
@@ -133,7 +181,11 @@ final class OpenFeatureSplitProvider
     Map<String, Object?> defaultValue,
     EvaluationContext context,
   ) {
-    final d = evaluateTreatment(_client, flagKey, transformContext(context));
+    final d = evaluateTreatment(
+      _client,
+      flagKey,
+      _consumerForEvaluation(context),
+    );
     return ResolutionDetails<Map<String, Object?>>(
       value: parseValidJsonObject(d.value),
       variant: d.variant,
@@ -149,41 +201,72 @@ final class OpenFeatureSplitProvider
   ) async {
     final newKey = newContext.targetingKey;
     if (newKey == null || newKey == previousContext.targetingKey) {
-      _events.add(ProviderEvent(type: ProviderEventType.contextChanged));
+      _emit(ProviderEventType.contextChanged);
       return;
     }
 
+    // The OF client SDK never emits reconciling itself.
+    _emit(ProviderEventType.reconciling);
+
     await _updateSubscription?.cancel();
     _updateSubscription = null;
-    _client = _factory.client(newKey);
+    if (_shutdownCalled) throw _shutDownException();
+    final client = _factory.client(newKey);
+    _client = client;
 
-    final ready = Completer<void>();
+    // Only the first outcome settles this call. If the client times out and
+    // becomes ready later, the late ready is forwarded as `ready` (recovery
+    // from ERROR), not `contextChanged`: that call has already failed.
+    final settled = _pendingContextChange = Completer<void>();
     attachSplitReadyHandlers(
-      _client,
+      client,
       _events,
+      isCurrent: () => _isCurrent(client),
+      readyEventType: () => settled.isCompleted
+          ? ProviderEventType.ready
+          : ProviderEventType.contextChanged,
       onSdkReady: () {
-        _events.add(ProviderEvent(type: ProviderEventType.contextChanged));
-        ready.complete();
+        if (!settled.isCompleted) settled.complete();
       },
-      onSdkTimedOut: () => ready.completeError(
-        OpenFeatureException(
-          'Split SDK ready timed out',
-          errorCode: ErrorCode.general,
-        ),
-      ),
+      onSdkTimedOut: () {
+        if (!settled.isCompleted) settled.completeError(_timeoutException());
+      },
     );
-    _updateSubscription = attachSplitUpdateHandler(_client, _events);
-    return ready.future;
+    _updateSubscription = attachSplitUpdateHandler(client, _events);
+    return settled.future;
   }
 
   @override
   Future<void> shutdown() async {
     if (_shutdownCalled) return;
     _shutdownCalled = true;
+    _rejectPending();
     await _updateSubscription?.cancel();
     _updateSubscription = null;
     await _factory.destroy();
     await _events.close();
+  }
+
+  /// Rejects a pending initialize / onContextChanged with a shut-down error,
+  /// emitting `error` first (spec §2.8.3) when anything was pending.
+  void _rejectPending() {
+    final pending = [
+      _pendingInit,
+      _pendingContextChange,
+    ].whereType<Completer<void>>().where((c) => !c.isCompleted).toList();
+    if (pending.isEmpty) return;
+    if (!_events.isClosed) {
+      _events.add(
+        ProviderEvent(
+          type: ProviderEventType.error,
+          errorCode: ErrorCode.general,
+          message: _shutDownException().message,
+        ),
+      );
+    }
+    for (final c in pending) {
+      c.completeError(_shutDownException());
+    }
   }
 
   @override
@@ -192,22 +275,34 @@ final class OpenFeatureSplitProvider
     EvaluationContext context, {
     TrackingEventDetails? details,
   }) {
-    if (trackingEventName.isEmpty) {
-      throw OpenFeatureException(
-        'Missing eventName, required to track',
-        errorCode: ErrorCode.parseError,
-      );
-    }
-    final consumer = transformContext(context);
-    if (consumer.trafficType == null) {
-      // OpenFeatureClient.track swallows exceptions per spec, so log
-      // before throwing to keep the refusal observable.
+    // OpenFeatureClient.track swallows exceptions per spec, so every
+    // refusal is logged once here to keep it observable.
+    final Consumer consumer;
+    try {
+      if (trackingEventName.isEmpty) {
+        throw OpenFeatureException(
+          'Missing eventName, required to track',
+          errorCode: ErrorCode.parseError,
+        );
+      }
+      final raw = context.attributes['trafficType'];
+      if (raw == null) {
+        throw OpenFeatureException(
+          missingTrafficTypeMessage,
+          errorCode: ErrorCode.invalidContext,
+        );
+      }
+      if (raw is! String || raw.trim().isEmpty) {
+        throw OpenFeatureException(
+          invalidTrafficTypeMessage,
+          errorCode: ErrorCode.invalidContext,
+        );
+      }
+      consumer = transformContext(context);
+    } on OpenFeatureException catch (e) {
       // ignore: avoid_print
-      print('[split_openfeature_provider] $missingTrafficTypeMessage');
-      throw OpenFeatureException(
-        missingTrafficTypeMessage,
-        errorCode: ErrorCode.invalidContext,
-      );
+      print('[split_openfeature_provider] ${e.message}');
+      rethrow;
     }
     _client.track(
       trackingEventName,

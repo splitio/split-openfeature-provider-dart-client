@@ -1,0 +1,27 @@
+# .pubignore replaces .gitignore for `dart pub publish`, so every .gitignore
+# entry is repeated here, plus agent notes that are tracked in git but are not
+# package docs.
+.dart_tool/
+build/
+coverage/
+pubspec.lock
+pubspec_overrides.yaml
+.DS_Store
+
+# Local manual test harness — never committed, except the pub.dev example.
+example/*
+!example/main.dart
+
+# Local agent / editor config and design notes — never committed.
+.agents/
+.claude/
+docs/
+RESOURCES.md
+
+# Not part of the package.
+demo/
+
+# Tracked in git, but agent/dev notes rather than package docs.
+AGENTS.md
+CLAUDE.md
+.harness/

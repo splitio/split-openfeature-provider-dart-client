@@ -14,3 +14,6 @@ example/*
 .claude/
 docs/
 RESOURCES.md
+
+# Not part of the package.
+demo/

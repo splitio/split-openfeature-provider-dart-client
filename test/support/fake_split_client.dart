@@ -43,14 +43,14 @@ final class FakeSplitClient implements SplitClient {
   }) => throw UnimplementedError('FakeSplitClient.getTreatment not stubbed');
 
   @override
-  List<String> getTreatments(
+  Map<String, String> getTreatments(
     List<String> flags, {
     Map<String, Object?>? attributes,
     EvaluationOptions? opts,
   }) => throw UnimplementedError('FakeSplitClient.getTreatments not stubbed');
 
   @override
-  List<String> getTreatmentsByFlagSets(
+  Map<String, String> getTreatmentsByFlagSets(
     List<String> flagSets, {
     Map<String, Object?>? attributes,
     EvaluationOptions? opts,
@@ -59,7 +59,7 @@ final class FakeSplitClient implements SplitClient {
   );
 
   @override
-  List<EvaluationResult> getTreatmentsWithConfig(
+  Map<String, EvaluationResult> getTreatmentsWithConfig(
     List<String> flags, {
     Map<String, Object?>? attributes,
     EvaluationOptions? opts,
@@ -68,7 +68,7 @@ final class FakeSplitClient implements SplitClient {
   );
 
   @override
-  List<EvaluationResult> getTreatmentsWithConfigByFlagSets(
+  Map<String, EvaluationResult> getTreatmentsWithConfigByFlagSets(
     List<String> flagSets, {
     Map<String, Object?>? attributes,
     EvaluationOptions? opts,

@@ -1,1 +1,7 @@
 include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    # Local, git-ignored demo apps (not part of the package).
+    - demo/**
+    - example/web/**

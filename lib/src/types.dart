@@ -11,10 +11,13 @@ const controlTreatment = 'control';
 /// Exposed as a constant so tests and callers can assert on it exactly.
 const controlValueErrorMessage = "Received the 'control' value from Split.";
 
-/// Error message used when the EvaluationContext has a present-but-invalid trafficType.
+/// Error message used by track() when trafficType is present but blank or non-String.
 /// Exposed as a constant so tests and callers can assert on it exactly.
 const invalidTrafficTypeMessage =
     "EvaluationContext requires a non-empty String 'trafficType' attribute.";
+
+/// Error message used when evaluating after the provider was shut down.
+const notReadyMessage = 'Split provider has been shut down';
 
 /// Error message used when track() is called without a trafficType.
 /// Exposed as a constant so tests and callers can assert on it exactly.

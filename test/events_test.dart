@@ -126,7 +126,7 @@ void main() {
       expect(events.length, equals(1));
     });
 
-    test('First-wins: timeout then ready', () async {
+    test('Recovery: timeout then late ready emits error then ready', () async {
       attachSplitReadyHandlers(
         fake,
         controller,
@@ -139,10 +139,60 @@ void main() {
       fake.simulateReady();
       await flushMicrotasks();
 
-      expect(readyCount, equals(0));
       expect(timeoutCount, equals(1));
-      expect(events.length, equals(1));
-      expect(events.single.type, equals(ProviderEventType.error));
+      expect(readyCount, equals(1));
+      expect(
+        events.map((e) => e.type),
+        equals([ProviderEventType.error, ProviderEventType.ready]),
+      );
+    });
+
+    test('readyEventType overrides the emitted type', () async {
+      attachSplitReadyHandlers(
+        fake,
+        controller,
+        readyEventType: () => ProviderEventType.contextChanged,
+        onSdkReady: () {},
+        onSdkTimedOut: () {},
+      );
+      fake.simulateReady();
+      await flushMicrotasks();
+      expect(events.single.type, equals(ProviderEventType.contextChanged));
+    });
+
+    test(
+      'Stale client (isCurrent false): events dropped, callbacks run',
+      () async {
+        attachSplitReadyHandlers(
+          fake,
+          controller,
+          isCurrent: () => false,
+          onSdkReady: () => readyCount++,
+          onSdkTimedOut: () => timeoutCount++,
+        );
+        fake.simulateTimeout();
+        await flushMicrotasks();
+        fake.simulateReady();
+        await flushMicrotasks();
+        expect(events, isEmpty);
+        expect(timeoutCount, equals(1));
+        expect(readyCount, equals(1));
+      },
+    );
+
+    test('Closed controller: ready and timeout do not throw', () async {
+      final fake2 = FakeSplitClient();
+      attachSplitReadyHandlers(
+        fake2,
+        controller,
+        onSdkReady: () => readyCount++,
+        onSdkTimedOut: () => timeoutCount++,
+      );
+      await controller.close();
+      fake2.simulateTimeout();
+      fake2.simulateReady();
+      await flushMicrotasks();
+      expect(events, isEmpty);
     });
   });
 
