@@ -452,6 +452,29 @@ void main() {
       expect(call.properties, equals({'k': 'v'}));
     });
 
+    test('C8-6 track with bucketingKey is unchanged', () async {
+      final ctx = _ctx(targetingKey: 'u1', extra: {'bucketingKey': 'b1'});
+      final f = provider.initialize(ctx);
+      await _pumpMicrotasks();
+      final bound = factory.clientsByKey['u1#b1']!;
+      bound.simulateReady();
+      await f;
+
+      provider.track(
+        'checkout',
+        ctx,
+        details: TrackingEventDetails(value: 1, attributes: {'p': 1}),
+      );
+
+      expect(bound.trackCalls, hasLength(1));
+      final call = bound.trackCalls.single;
+      expect(call.eventType, 'checkout');
+      expect(call.trafficType, 'user');
+      expect(call.value, 1.0);
+      expect(call.properties, {'p': 1});
+      expect(call.properties.toString(), isNot(contains('b1')));
+    });
+
     test('track without details', () {
       provider.track('event2', _ctx());
 

@@ -21,7 +21,7 @@ Aligned with `openfeature_dart_client_sdk` 0.0.1 and `splitio_client_side`
 
 ```yaml
 dependencies:
-  split_openfeature_provider_dart_client: ^0.2.0
+  split_openfeature_provider_dart_client: ^0.3.0
   openfeature_dart_client_sdk: '>=0.0.1'
   splitio_client_side: '>=2.0.0'
 ```
@@ -65,6 +65,9 @@ evaluation:
 
 - `targetingKey` — identifies the subject of evaluation.
 
+The `trafficType` and [`bucketingKey`](#bucketing-key) attributes are
+reserved by the provider.
+
 `trafficType` is optional on the evaluation context for flag lookups (Split's
 client-side evaluation ignores it). It is required only when calling
 [`track`](#tracking).
@@ -92,8 +95,8 @@ final config = details.flagMetadata['config']; // raw JSON string, or ''
 
 ### Evaluate with attributes
 
-Attributes on the `EvaluationContext` (other than `trafficType`) are forwarded
-to Split as evaluation attributes.
+Attributes on the `EvaluationContext` (other than `trafficType` and
+`bucketingKey`) are forwarded to Split as evaluation attributes.
 
 ```dart
 await OpenFeatureAPI.instance.setEvaluationContextAndWait(
@@ -108,6 +111,40 @@ await OpenFeatureAPI.instance.setEvaluationContextAndWait(
 
 final details = client.getBooleanDetails('bool_flag', false);
 ```
+
+### Bucketing key
+
+Set `bucketingKey` next to `targetingKey` to have Split bucket on a different
+key than the one used for matching (Split key
+`Key(matchingKey: targetingKey, bucketingKey: bucketingKey)`):
+
+```dart
+await OpenFeatureAPI.instance.setEvaluationContextAndWait(
+  EvaluationContext(
+    targetingKey: 'user-123',
+    attributes: {'bucketingKey': 'account-42'},
+  ),
+);
+```
+
+- `bucketingKey` **requires a targeting key**: without one (or with an empty
+  `targetingKey`) it is ignored with a warning and the current Split client is
+  kept.
+- Changing only `bucketingKey` switches to the Split client for the new key
+  (`reconciling` then `contextChanged`), the same as changing the targeting
+  key. The initial context (set before the provider) is applied when the
+  provider initializes.
+- `bucketingKey` is reserved: it is **not** forwarded to Split as an
+  attribute. Other spellings (`BucketingKey`, `bucketing_key`) are ordinary
+  attributes.
+- It is trimmed, and ignored (targeting key used alone) when it is blank or
+  not a String. An ignored `bucketingKey` prints a warning with the reason
+  (never the value), prefixed with `[split_openfeature_provider]`.
+- A value longer than 250 characters is passed to the Split SDK, which
+  rejects the key: evaluations return the default value with
+  `ErrorCode.flagNotFound` (Split `control`), and the context change fails
+  with `'Split SDK ready timed out'` once the SDK ready timeout elapses.
+- `track` is unchanged: Split records events for the targeting key only.
 
 ### Treatment parsing
 
@@ -188,11 +225,13 @@ exception; the provider also emits a `print` diagnostic tagged
 ## Reconciling context changes
 
 Calling `OpenFeatureAPI.instance.setEvaluationContextAndWait(newContext)` with
-a different `targetingKey` triggers the provider's `onContextChanged`. The provider
+a different `targetingKey` or [`bucketingKey`](#bucketing-key) triggers the
+provider's `onContextChanged`. The provider
 rebinds to a new Split client for the new key, cancels the previous flag
 update subscription, waits for the new client to become ready, and emits
 `ProviderEventType.reconciling` then `ProviderEventType.contextChanged`.
-A change that keeps the same `targetingKey` (attributes only) emits only
+A change that keeps the same keys (attributes only), or that has no
+`targetingKey`, keeps the current client and emits only
 `ProviderEventType.contextChanged`.
 
 If the new client times out before becoming ready, the future returned by

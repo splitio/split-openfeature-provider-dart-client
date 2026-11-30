@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:split_openfeature_provider_dart_client/src/context.dart';
+import 'package:split_openfeature_provider_dart_client/src/types.dart';
 import 'package:openfeature_dart_client_sdk/openfeature_dart_client_sdk.dart';
 
 void main() {
@@ -123,6 +126,90 @@ void main() {
 
       expect(consumer.trafficType, isNull);
       expect(consumer.attributes.isEmpty, isTrue);
+    });
+  });
+
+  group('transformContext bucketingKey (reserved)', () {
+    Consumer consumerFor(Object? bucketingKey) => transformContext(
+      EvaluationContext(
+        targetingKey: 'u1',
+        attributes: {'bucketingKey': bucketingKey, 'plan': 'pro'},
+      ),
+    );
+
+    test('valid value is kept and removed from attributes', () {
+      final consumer = consumerFor('b1');
+
+      expect(consumer.bucketingKey, equals('b1'));
+      expect(consumer.attributes, equals({'plan': 'pro'}));
+    });
+
+    test('padded value is trimmed', () {
+      expect(consumerFor(' b1 ').bucketingKey, equals('b1'));
+    });
+
+    test('absent value yields null', () {
+      final consumer = transformContext(
+        EvaluationContext(targetingKey: 'u1', attributes: {'plan': 'pro'}),
+      );
+
+      expect(consumer.bucketingKey, isNull);
+      expect(consumer.attributes, equals({'plan': 'pro'}));
+    });
+
+    for (final invalid in <Object?>[null, '', '   ', 7, true, <String>[]]) {
+      test('${invalid.runtimeType} "$invalid" yields null, still removed', () {
+        final consumer = consumerFor(invalid);
+
+        expect(consumer.bucketingKey, isNull);
+        expect(consumer.attributes, equals({'plan': 'pro'}));
+      });
+    }
+
+    test('over-length value is passed through (length left to the SDK)', () {
+      final long = 'b' * 251;
+
+      expect(consumerFor(long).bucketingKey, equals(long));
+    });
+
+    test('trafficType and bucketingKey both removed, others kept', () {
+      final consumer = transformContext(
+        EvaluationContext(
+          targetingKey: 'u1',
+          attributes: {'trafficType': 'user', 'bucketingKey': 'b1', 'a': 1},
+        ),
+      );
+
+      expect(consumer.trafficType, equals('user'));
+      expect(consumer.bucketingKey, equals('b1'));
+      expect(consumer.attributes, equals({'a': 1}));
+    });
+
+    test('other spellings are plain attributes', () {
+      final consumer = transformContext(
+        EvaluationContext(
+          targetingKey: 'u1',
+          attributes: {'BucketingKey': 'x', 'bucketing_key': 'y'},
+        ),
+      );
+
+      expect(consumer.bucketingKey, isNull);
+      expect(
+        consumer.attributes,
+        equals({'BucketingKey': 'x', 'bucketing_key': 'y'}),
+      );
+    });
+
+    test('does not log', () {
+      final logs = <String>[];
+      runZoned(
+        () => consumerFor('   '),
+        zoneSpecification: ZoneSpecification(
+          print: (self, parent, zone, line) => logs.add(line),
+        ),
+      );
+
+      expect(logs, isEmpty);
     });
   });
 }

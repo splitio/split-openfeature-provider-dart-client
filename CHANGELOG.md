@@ -1,3 +1,10 @@
+0.3.0 (November 30, 2026)
+ - Added support for the `bucketingKey` evaluation context attribute: when it is a non-blank String and the context has a targeting key, the provider binds the Split client for `Key(matchingKey: targetingKey, bucketingKey: bucketingKey)`, in `initialize` and on context changes. A `bucketingKey`-only context change creates a new client (`PROVIDER_RECONCILING` then `PROVIDER_CONTEXT_CHANGED`).
+ - Behavior change: `bucketingKey` is no longer forwarded to Split as a targeting attribute, valid or not. Targeting rules on an attribute literally named `bucketingKey` stop matching.
+ - `bucketingKey` is trimmed. Blank or non-String values, and a `bucketingKey` without a targeting key, are ignored with a warning: the provider uses the targeting key only (or keeps the current client).
+ - A `bucketingKey` longer than 250 characters is passed to the Split SDK, which rejects the key: evaluations return `control` (default value, `FLAG_NOT_FOUND`) where they previously evaluated normally.
+ - Fixed a context change to an empty targeting key (`''`) creating a client for an invalid key; it is now treated like a missing targeting key and keeps the current client.
+
 0.2.0 (November 5, 2026)
  - BREAKING CHANGE: Requires `splitio_client_side` >=2.0.0 (1.x no longer supported).
  - Updated dependency constraints to minimum versions only: `splitio_client_side` >=2.0.0 and `openfeature_dart_client_sdk` >=0.0.1.

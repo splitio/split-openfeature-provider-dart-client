@@ -7,6 +7,7 @@ import 'context.dart';
 import 'evaluation.dart';
 import 'events.dart';
 import 'parsers.dart';
+import 'split_key.dart';
 import 'types.dart';
 
 /// Split OpenFeature provider (client-side / static-context).
@@ -62,8 +63,8 @@ final class OpenFeatureSplitProvider
     // Evaluate for the initial context's key from the first evaluation.
     // SplitFactory.client(key) caches per key, so the factory's own key
     // returns the existing default client.
-    final initialKey = context.targetingKey;
-    if (initialKey != null && initialKey.isNotEmpty) {
+    final initialKey = _splitKeyFor(context);
+    if (initialKey != null) {
       _client = _factory.client(initialKey);
     }
     final client = _client;
@@ -81,6 +82,18 @@ final class OpenFeatureSplitProvider
     );
     _updateSubscription = attachSplitUpdateHandler(client, _events);
     return ready.future;
+  }
+
+  /// Split key for [context] (targeting key + valid bucketingKey), or null
+  /// when it has no targeting key. Warns here, once per context, when its
+  /// bucketingKey cannot be used: evaluations reuse the context.
+  static Key? _splitKeyFor(EvaluationContext context) {
+    final warning = bucketingKeyWarning(context);
+    if (warning != null) {
+      // ignore: avoid_print
+      print('[split_openfeature_provider] $warning');
+    }
+    return toSplitKey(transformContext(context));
   }
 
   bool _isCurrent(SplitClient client) =>
@@ -199,8 +212,10 @@ final class OpenFeatureSplitProvider
     EvaluationContext previousContext,
     EvaluationContext newContext,
   ) async {
-    final newKey = newContext.targetingKey;
-    if (newKey == null || newKey == previousContext.targetingKey) {
+    // A key change is a targeting key or effective bucketing key change.
+    final newKey = _splitKeyFor(newContext);
+    if (newKey == null ||
+        newKey == toSplitKey(transformContext(previousContext))) {
       _emit(ProviderEventType.contextChanged);
       return;
     }

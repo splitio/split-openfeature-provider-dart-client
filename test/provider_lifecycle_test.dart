@@ -298,4 +298,277 @@ void main() {
       );
     });
   });
+
+  group('bucketingKey (C8)', () {
+    late List<String> logs;
+    setUp(() => logs = []);
+
+    // Runs [body] capturing provider prints (the bucketingKey warnings).
+    R capture<R>(R Function() body) => runZoned(
+      body,
+      zoneSpecification: ZoneSpecification(
+        print: (self, parent, zone, line) => logs.add(line),
+      ),
+    );
+
+    EvaluationContext bctx(String? key, Object? bucketingKey, [Map? more]) =>
+        EvaluationContext(
+          targetingKey: key,
+          attributes: {
+            'trafficType': 'user',
+            'bucketingKey': bucketingKey,
+            ...?more?.cast<String, Object?>(),
+          },
+        );
+
+    Future<void> init(EvaluationContext context, String clientId) async {
+      final f = capture(() => provider.initialize(context));
+      await pump();
+      factory.clientsByKey[clientId]!.simulateReady();
+      await f;
+    }
+
+    Future<void> change(
+      EvaluationContext from,
+      EvaluationContext to, [
+      String? clientId,
+    ]) async {
+      final f = capture(() => provider.onContextChanged(from, to));
+      await pump();
+      if (clientId != null) factory.clientsByKey[clientId]!.simulateReady();
+      await f;
+      await pump();
+    }
+
+    Matcher warningFor(String reason) => allOf(
+      contains('[split_openfeature_provider]'),
+      contains('bucketingKey'),
+      contains(reason),
+    );
+
+    group('initialize binds the initial context key', () {
+      test('C8-1 targeting + bucketing key → Key(u1, b1) client', () async {
+        await init(bctx('u1', 'b1'), 'u1#b1');
+
+        expect(
+          factory.requestedKeys.last,
+          const Key(matchingKey: 'u1', bucketingKey: 'b1'),
+        );
+        final bound = factory.clientsByKey['u1#b1']!;
+        bound.setTreatment(const EvaluationResult(treatment: 'on'));
+        expect(
+          provider.resolveBooleanValue('f', false, bctx('u1', 'b1')).value,
+          isTrue,
+        );
+        expect(bound.calls, hasLength(1));
+        expect(factory.defaultClient.calls, isEmpty);
+        expect(logs, isEmpty);
+      });
+
+      test('C8-2 absent / null → Key(u1) with no bucketing key', () async {
+        await init(ctx('u1'), 'u1');
+        await init(bctx('u1', null), 'u1');
+
+        expect(factory.requestedKeys.skip(1), [
+          const Key(matchingKey: 'u1'),
+          const Key(matchingKey: 'u1'),
+        ]);
+        expect(factory.clientsByKey.keys, ['__default__', 'u1']);
+        expect(logs, isEmpty);
+      });
+
+      for (final (value, reason) in <(Object, String)>[
+        ('', 'it is blank'),
+        ('   ', 'it is blank'),
+        (4242, 'it is not a string'),
+      ]) {
+        test('C8-3 invalid "$value" → targeting key only + warning', () async {
+          await init(bctx('u1', value), 'u1');
+
+          expect(factory.requestedKeys.last, const Key(matchingKey: 'u1'));
+          expect(logs, [warningFor(reason)]);
+          expect(logs.single, contains('using the targeting key only'));
+          if (value is int) expect(logs.single, isNot(contains('$value')));
+          expect(types(), [ProviderEventType.ready]);
+        });
+      }
+
+      test('C8-4c padded " b1 " → Key(u1, b1)', () async {
+        await init(bctx('u1', ' b1 '), 'u1#b1');
+
+        expect(
+          factory.requestedKeys.last,
+          const Key(matchingKey: 'u1', bucketingKey: 'b1'),
+        );
+      });
+
+      for (final key in <String?>[null, '']) {
+        test('C8-5 / 4d targetingKey "$key" + bucketingKey → default client '
+            '+ warning', () async {
+          await init(bctx(key, 'secret-b'), '__default__');
+
+          expect(factory.requestedKeys, [null]);
+          expect(factory.clientsByKey.keys, ['__default__']);
+          expect(logs, [warningFor('no targetingKey')]);
+          expect(logs.single, isNot(contains('secret-b')));
+        });
+      }
+    });
+
+    group('evaluation', () {
+      test('C8-4 bucketingKey never forwarded as an attribute', () async {
+        await init(bctx('u1', 'b1'), 'u1#b1');
+        final bound = factory.clientsByKey['u1#b1']!;
+        bound.setTreatment(const EvaluationResult(treatment: 'on'));
+
+        for (final v in <Object?>['b1', '   ', 7, null]) {
+          provider.resolveStringValue('f', '', bctx('u1', v, {'plan': 'pro'}));
+          expect(bound.calls.last.attributes, {'plan': 'pro'}, reason: '$v');
+        }
+      });
+
+      test('other spellings are forwarded and do not change the key', () async {
+        final c = EvaluationContext(
+          targetingKey: 'u1',
+          attributes: {'BucketingKey': 'x', 'bucketing_key': 'y'},
+        );
+        await init(c, 'u1');
+        final bound = factory.clientsByKey['u1']!;
+        bound.setTreatment(const EvaluationResult(treatment: 'on'));
+
+        provider.resolveStringValue('f', '', c);
+
+        expect(factory.requestedKeys.last, const Key(matchingKey: 'u1'));
+        expect(bound.calls.last.attributes, {
+          'BucketingKey': 'x',
+          'bucketing_key': 'y',
+        });
+      });
+
+      test('C8-4b over-length is passed through; control → flagNotFound, no '
+          'provider warning', () async {
+        final long = 'b' * 251;
+        await init(bctx('u1', long), 'u1#$long');
+
+        expect(
+          factory.requestedKeys.last,
+          Key(matchingKey: 'u1', bucketingKey: long),
+        );
+        expect(logs, isEmpty);
+        // The SDK rejects the key and hands out a client returning control.
+        expect(
+          () => provider.resolveBooleanValue('f', false, bctx('u1', long)),
+          throwsA(
+            isA<OpenFeatureException>().having(
+              (e) => e.errorCode,
+              'errorCode',
+              ErrorCode.flagNotFound,
+            ),
+          ),
+        );
+      });
+    });
+
+    group('C8-7 onContextChanged compares the effective Split key', () {
+      setUp(() async {
+        await init(bctx('u1', 'b1'), 'u1#b1');
+        events.clear();
+        logs.clear();
+      });
+
+      test('bucketingKey-only change → new client, reconciling then '
+          'contextChanged', () async {
+        await change(bctx('u1', 'b1'), bctx('u1', 'b2'), 'u1#b2');
+
+        expect(
+          factory.requestedKeys.last,
+          const Key(matchingKey: 'u1', bucketingKey: 'b2'),
+        );
+        expect(types(), [
+          ProviderEventType.reconciling,
+          ProviderEventType.contextChanged,
+        ]);
+        final b2 = factory.clientsByKey['u1#b2']!;
+        b2.setTreatment(const EvaluationResult(treatment: 'on'));
+        provider.resolveStringValue('f', '', bctx('u1', 'b2'));
+        expect(b2.calls, hasLength(1));
+        expect(factory.clientsByKey['u1#b1']!.calls, isEmpty);
+      });
+
+      test('targeting key change keeps the bucketing key', () async {
+        await change(bctx('u1', 'b1'), bctx('u2', 'b1'), 'u2#b1');
+
+        expect(
+          factory.requestedKeys.last,
+          const Key(matchingKey: 'u2', bucketingKey: 'b1'),
+        );
+        expect(types(), [
+          ProviderEventType.reconciling,
+          ProviderEventType.contextChanged,
+        ]);
+      });
+
+      test('unchanged keys, new attributes → no-op contextChanged', () async {
+        final requested = factory.requestedKeys.length;
+        await change(bctx('u1', 'b1'), bctx('u1', ' b1 ', {'plan': 'pro'}));
+
+        expect(factory.requestedKeys, hasLength(requested));
+        expect(types(), [ProviderEventType.contextChanged]);
+        final bound = factory.clientsByKey['u1#b1']!;
+        bound.setTreatment(const EvaluationResult(treatment: 'on'));
+        provider.resolveStringValue('f', '', bctx('u1', 'b1', {'plan': 'pro'}));
+        expect(bound.calls.last.attributes, {'plan': 'pro'});
+      });
+
+      test('valid → invalid = removing it: Key(u1) client + warning', () async {
+        await change(bctx('u1', 'b1'), bctx('u1', '   '), 'u1');
+
+        expect(factory.requestedKeys.last, const Key(matchingKey: 'u1'));
+        expect(types(), [
+          ProviderEventType.reconciling,
+          ProviderEventType.contextChanged,
+        ]);
+        expect(logs, [warningFor('it is blank')]);
+      });
+
+      test(
+        'valid → absent = removing it: Key(u1) client, no warning',
+        () async {
+          await change(bctx('u1', 'b1'), ctx('u1'), 'u1');
+
+          expect(factory.requestedKeys.last, const Key(matchingKey: 'u1'));
+          expect(logs, isEmpty);
+        },
+      );
+
+      for (final key in <String?>[null, '']) {
+        test(
+          'C8-5 / 4d targetingKey "$key" keeps the bound client + warning',
+          () async {
+            final requested = factory.requestedKeys.length;
+            await change(bctx('u1', 'b1'), bctx(key, 'b2'));
+
+            expect(factory.requestedKeys, hasLength(requested));
+            expect(types(), [ProviderEventType.contextChanged]);
+            expect(logs, [warningFor('no targetingKey')]);
+            final bound = factory.clientsByKey['u1#b1']!;
+            bound.setTreatment(const EvaluationResult(treatment: 'on'));
+            provider.resolveStringValue('f', '', bctx(key, 'b2'));
+            expect(bound.calls, hasLength(1));
+          },
+        );
+      }
+
+      test('C8-4b over-length change is passed through to the SDK', () async {
+        final long = 'b' * 251;
+        await change(bctx('u1', 'b1'), bctx('u1', long), 'u1#$long');
+
+        expect(
+          factory.requestedKeys.last,
+          Key(matchingKey: 'u1', bucketingKey: long),
+        );
+        expect(logs, isEmpty);
+      });
+    });
+  });
 }

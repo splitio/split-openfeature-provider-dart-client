@@ -36,6 +36,7 @@ final class Consumer {
     required this.targetingKey,
     required this.trafficType,
     required this.attributes,
+    this.bucketingKey,
   });
 
   /// Targeting key from the OpenFeature EvaluationContext, if any.
@@ -55,8 +56,14 @@ final class Consumer {
   /// trafficType is still null.
   final String? trafficType;
 
+  /// Trimmed `bucketingKey` attribute when it is a non-blank String, else
+  /// null. Used only when the provider binds a Split client (the Split key
+  /// is fixed at client creation); never forwarded as an attribute.
+  final String? bucketingKey;
+
   /// Everything on the EvaluationContext other than targetingKey /
-  /// trafficType — forwarded to Split as attributes for evaluation.
+  /// trafficType / bucketingKey — forwarded to Split as attributes for
+  /// evaluation.
   final Map<String, Object?> attributes;
 
   @override
@@ -65,16 +72,22 @@ final class Consumer {
       other is Consumer &&
           targetingKey == other.targetingKey &&
           trafficType == other.trafficType &&
+          bucketingKey == other.bucketingKey &&
           _mapEquals(attributes, other.attributes);
 
   @override
-  int get hashCode =>
-      Object.hash(targetingKey, trafficType, _mapHash(attributes));
+  int get hashCode => Object.hash(
+    targetingKey,
+    trafficType,
+    bucketingKey,
+    _mapHash(attributes),
+  );
 
   @override
   String toString() =>
       'Consumer(targetingKey: $targetingKey, '
       'trafficType: $trafficType, '
+      'bucketingKey: $bucketingKey, '
       'attributes: $attributes)';
 }
 

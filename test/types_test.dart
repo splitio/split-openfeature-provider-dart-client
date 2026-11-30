@@ -138,4 +138,37 @@ void main() {
       expect(str, contains('premium'));
     });
   });
+
+  group('Consumer bucketingKey', () {
+    Consumer withBucket(String? bucketingKey) => Consumer(
+      targetingKey: 'user-123',
+      trafficType: 'user',
+      attributes: const {'age': 25},
+      bucketingKey: bucketingKey,
+    );
+
+    test('defaults to null', () {
+      const consumer = Consumer(
+        targetingKey: 'u',
+        trafficType: null,
+        attributes: {},
+      );
+      expect(consumer.bucketingKey, isNull);
+    });
+
+    test('equal when bucketingKey matches', () {
+      expect(withBucket('b1'), equals(withBucket('b1')));
+      expect(withBucket('b1').hashCode, equals(withBucket('b1').hashCode));
+    });
+
+    test('inequality and hash differ when only bucketingKey differs', () {
+      expect(withBucket('b1'), isNot(equals(withBucket('b2'))));
+      expect(withBucket('b1'), isNot(equals(withBucket(null))));
+      expect(withBucket('b1').hashCode, isNot(withBucket('b2').hashCode));
+    });
+
+    test('toString includes bucketingKey', () {
+      expect(withBucket('b1').toString(), contains('bucketingKey: b1'));
+    });
+  });
 }

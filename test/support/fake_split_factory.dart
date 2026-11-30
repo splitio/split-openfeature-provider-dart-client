@@ -4,11 +4,17 @@ import 'fake_split_client.dart';
 
 /// Test double for [SplitFactory]. Returns cached [FakeSplitClient] per key
 /// (matching real SplitFactory behavior); records destroy() calls.
+///
+/// Like the SDK, a [Key] without a bucketing key shares the client of its
+/// matching key; a [Key] with one is cached under `'matchingKey#bucketingKey'`.
 class FakeSplitFactory implements SplitFactory {
   FakeSplitFactory({this.defaultKey = '__default__'});
 
   final String defaultKey;
   final Map<String, FakeSplitClient> clientsByKey = {};
+
+  /// Every key passed to [client], in call order (null for the no-arg call).
+  final List<Object?> requestedKeys = [];
   int destroyCallCount = 0;
 
   /// The client returned for the default (no-arg) [client] call — created
@@ -17,13 +23,17 @@ class FakeSplitFactory implements SplitFactory {
 
   @override
   SplitClient client([Object? key]) {
+    requestedKeys.add(key);
     final String k;
     if (key == null) {
       k = defaultKey;
     } else if (key is String) {
       k = key;
     } else if (key is Key) {
-      k = key.matchingKey;
+      final bucketingKey = key.bucketingKey;
+      k = bucketingKey == null
+          ? key.matchingKey
+          : '${key.matchingKey}#$bucketingKey';
     } else {
       throw ArgumentError.value(key, 'key', 'must be String or Key');
     }
